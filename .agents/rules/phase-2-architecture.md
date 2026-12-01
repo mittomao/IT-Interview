@@ -16,9 +16,10 @@ AI Tech Leader trả về hành động điều chỉnh sau mỗi lượt đánh
 - `decrease`: Lúng túng hoặc sai cốt lõi → hạ độ khó, chia nhỏ vấn đề.
 - `maintain`: Giữ nguyên độ khó hiện tại.
 
-## 3. Hai chế độ phỏng vấn
-- **Mock Interview (`mock`):** Không gợi ý (`hint = null`), không đáp án mẫu (`sampleAnswer = null`), không phản hồi từng câu (`turnFeedback = null`); chỉ đánh giá tổng hợp ở cuối buổi.
-- **Luyện tập (`practice`):** Có thể trả về `hint` (gợi ý cho câu hỏi hiện tại), `turnFeedback` (nhận xét ngắn câu vừa trả lời) và `sampleAnswer` (đáp án mẫu tham khảo).
+## 3. Hai chế độ phỏng vấn & Đánh giá câu trả lời
+- **`answerAssessment` (`"correct" | "partial" | "incorrect" | null`):** AI Tech Leader bắt buộc phân loại trung thực chất lượng câu trả lời vừa rồi trước khi phản hồi; tuyệt đối không dùng câu xã giao, khen ngợi sáo rỗng hoặc an ủi dư thừa (như *"không sao cả"*, *"tuyệt vời"*, *"rất tốt"*), giữ văn phong khách quan như phỏng vấn thật.
+- **Mock Interview (`mock`):** Không gợi ý (`hint = null`), không đáp án mẫu (`sampleAnswer = null`), không phản hồi từng câu (`turnFeedback = null`, `answerAssessment = null` khi trả về client); phản ứng thực tế bằng cách hỏi xoáy hoặc hạ độ khó, chỉ đánh giá tổng hợp ở cuối buổi.
+- **Luyện tập (`practice`):** Trả về `answerAssessment`, `turnFeedback` (chỉ rõ đúng/sai, lỗi hiểu nhầm và lý do), `sampleAnswer` (đáp án mẫu tham khảo) và `hint` (gợi ý cho câu hỏi mới).
 
 ## 4. Nguyên tắc Dual-AI (Server-only)
 - **Lượt 1 (`POST /api/interview/chat`):** Chỉ gọi AI vai **Tech Leader**, trả JSON được validate bằng `leaderTurnResponseSchema` (Zod).

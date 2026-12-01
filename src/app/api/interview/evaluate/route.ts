@@ -9,6 +9,8 @@ import {
   buildEvaluatorUserPrompt,
 } from "@/lib/ai/prompts";
 import { buildEvaluationReport } from "@/lib/scoring/rubric";
+import { attachGuestCookie, getOrCreateGuestUser } from "@/lib/db/session";
+import { saveEvaluationResult } from "@/lib/db/interview";
 
 export async function POST(request: Request) {
   try {
@@ -22,7 +24,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { config, messages, endedEarly } = parsed.data;
+    const { interviewId, config, messages, endedEarly } = parsed.data;
 
     const systemInstruction = buildEvaluatorSystemPrompt(config, endedEarly);
     const userPrompt = buildEvaluatorUserPrompt(messages);
@@ -36,7 +38,23 @@ export async function POST(request: Request) {
 
     const report = buildEvaluationReport(config.level, aiOutput);
 
-    return NextResponse.json(report);
+    let guestTokenToSet: string | null = null;
+    if (interviewId) {
+      const session = await getOrCreateGuestUser();
+      guestTokenToSet = session.guestTokenToSet;
+
+      await saveEvaluationResult({
+        interviewId,
+        userId: session.user.id,
+        report,
+      });
+    }
+
+    const response = NextResponse.json({
+      ...report,
+      interviewId: interviewId ?? null,
+    });
+    return attachGuestCookie(response, guestTokenToSet);
   } catch (error) {
     console.error("[POST /api/interview/evaluate] Lỗi chấm điểm:", error);
     const message =

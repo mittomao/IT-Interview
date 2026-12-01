@@ -1,13 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import type {
+  AnswerAssessment,
   ChatMessage,
   DifficultyLevel,
   EvaluationReport,
   InterviewConfig,
+  InterviewLevel,
+  InterviewMode,
   InterviewRound,
+  InterviewRole,
   LeaderTurnResponse,
 } from "@/types/interview";
 import { SetupForm } from "@/components/interview/SetupForm";
@@ -42,9 +47,40 @@ async function postJson<T>(
   return data;
 }
 
-export default function InterviewPage() {
+interface StoredInterviewResponse {
+  interview: {
+    id: string;
+    mode: InterviewMode;
+    role: InterviewRole;
+    level: InterviewLevel;
+    currentRound: number;
+    difficulty: DifficultyLevel;
+    focusWeaknesses: string[] | null;
+    messages: Array<{
+      id: string;
+      sender: "leader" | "candidate";
+      round: number;
+      content: string;
+      answerAssessment: AnswerAssessment | null;
+      hint: string | null;
+      turnFeedback: string | null;
+      sampleAnswer: string | null;
+    }>;
+    report: {
+      weaknesses: string[];
+    } | null;
+  };
+}
+
+function InterviewContent() {
+  const searchParams = useSearchParams();
+  const retryFromId = searchParams.get("retryFrom");
+  const resumeId = searchParams.get("resume");
+
   const [step, setStep] = useState<PageStep>("setup");
+  const [interviewId, setInterviewId] = useState<string | null>(null);
   const [config, setConfig] = useState<InterviewConfig>(DEFAULT_CONFIG);
+  const [focusWeaknesses, setFocusWeaknesses] = useState<string[]>([]);
   const [currentRound, setCurrentRound] = useState<InterviewRound>(1);
   const [difficulty, setDifficulty] = useState<DifficultyLevel>("medium");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -54,11 +90,65 @@ export default function InterviewPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [report, setReport] = useState<EvaluationReport | null>(null);
 
+  useEffect(() => {
+    const targetId = resumeId || retryFromId;
+    if (!targetId) return;
+
+    let cancelled = false;
+
+    async function loadSourceInterview() {
+      try {
+        const res = await fetch(`/api/interviews/${targetId}`);
+        if (!res.ok) return;
+        const data = (await res.json()) as StoredInterviewResponse;
+        if (cancelled || !data.interview) return;
+
+        const loadedConfig: InterviewConfig = {
+          mode: data.interview.mode,
+          role: data.interview.role,
+          level: data.interview.level,
+        };
+        setConfig(loadedConfig);
+
+        if (resumeId) {
+          setInterviewId(data.interview.id);
+          setCurrentRound(data.interview.currentRound as InterviewRound);
+          setDifficulty(data.interview.difficulty);
+          setFocusWeaknesses(data.interview.focusWeaknesses ?? []);
+          setMessages(
+            data.interview.messages.map((m) => ({
+              id: m.id,
+              sender: m.sender,
+              round: m.round as InterviewRound,
+              content: m.content,
+              answerAssessment: m.answerAssessment,
+              hint: m.hint,
+              turnFeedback: m.turnFeedback,
+              sampleAnswer: m.sampleAnswer,
+            }))
+          );
+          setStep("interview");
+        } else if (retryFromId) {
+          setFocusWeaknesses(data.interview.report?.weaknesses ?? []);
+        }
+      } catch {
+        // Bỏ qua lỗi nạp trước để người dùng vẫn thiết lập thủ công được
+      }
+    }
+
+    loadSourceInterview();
+    return () => {
+      cancelled = true;
+    };
+  }, [resumeId, retryFromId]);
+
   async function requestLeaderTurn(
+    activeInterviewId: string,
     targetConfig: InterviewConfig,
     round: InterviewRound,
     diff: DifficultyLevel,
-    history: ChatMessage[]
+    history: ChatMessage[],
+    weaknesses: string[]
   ) {
     setIsSending(true);
     setErrorMessage(null);
@@ -67,9 +157,11 @@ export default function InterviewPage() {
       const data = await postJson<LeaderTurnResponse>(
         "/api/interview/chat",
         {
+          interviewId: activeInterviewId,
           config: targetConfig,
           currentRound: round,
           currentDifficulty: diff,
+          focusWeaknesses: weaknesses,
           messages: history.map((m) => ({
             sender: m.sender,
             round: m.round,
@@ -84,6 +176,7 @@ export default function InterviewPage() {
         sender: "leader",
         round: data.currentRound,
         content: data.message,
+        answerAssessment: data.answerAssessment,
         hint: data.hint,
         turnFeedback: data.turnFeedback,
         sampleAnswer: data.sampleAnswer,
@@ -114,14 +207,46 @@ export default function InterviewPage() {
     setMessages([]);
     setIsCompleted(false);
     setReport(null);
+    setIsSending(true);
+    setErrorMessage(null);
 
-    const ok = await requestLeaderTurn(newConfig, 1, "medium", []);
-    if (ok) {
-      setStep("interview");
+    try {
+      const created = await postJson<{ interview: { id: string } }>(
+        "/api/interviews",
+        {
+          config: newConfig,
+          focusWeaknesses,
+        },
+        "Không thể khởi tạo phiên phỏng vấn."
+      );
+
+      const newId = created.interview.id;
+      setInterviewId(newId);
+
+      const ok = await requestLeaderTurn(
+        newId,
+        newConfig,
+        1,
+        "medium",
+        [],
+        focusWeaknesses
+      );
+      if (ok) {
+        setStep("interview");
+      }
+    } catch (error) {
+      setIsSending(false);
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Không thể khởi tạo buổi phỏng vấn."
+      );
     }
   }
 
   async function handleSendAnswer(answer: string) {
+    if (!interviewId) return;
+
     const candidateMsg: ChatMessage = {
       id: crypto.randomUUID(),
       sender: "candidate",
@@ -132,7 +257,14 @@ export default function InterviewPage() {
     const nextHistory = [...messages, candidateMsg];
     setMessages(nextHistory);
 
-    await requestLeaderTurn(config, currentRound, difficulty, nextHistory);
+    await requestLeaderTurn(
+      interviewId,
+      config,
+      currentRound,
+      difficulty,
+      nextHistory,
+      focusWeaknesses
+    );
   }
 
   async function handleFinishInterview() {
@@ -143,6 +275,7 @@ export default function InterviewPage() {
       const data = await postJson<EvaluationReport>(
         "/api/interview/evaluate",
         {
+          interviewId: interviewId ?? undefined,
           config,
           messages: messages.map((m) => ({
             sender: m.sender,
@@ -168,7 +301,11 @@ export default function InterviewPage() {
   }
 
   function handleRestart() {
+    if (report?.weaknesses && report.weaknesses.length > 0) {
+      setFocusWeaknesses(report.weaknesses);
+    }
     setStep("setup");
+    setInterviewId(null);
     setMessages([]);
     setReport(null);
     setErrorMessage(null);
@@ -184,14 +321,32 @@ export default function InterviewPage() {
         >
           ← Trang chủ
         </Link>
-        <span className="text-xs text-zinc-500 dark:text-zinc-400">
-          Luyện Phỏng Vấn IT
-        </span>
+        <Link
+          href="/history"
+          className="text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+        >
+          Lịch sử & Tiến bộ
+        </Link>
       </div>
 
       {step === "setup" && (
         <div className="flex flex-col gap-4">
+          {focusWeaknesses.length > 0 && (
+            <div className="mx-auto w-full max-w-2xl rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+              <div className="font-semibold">
+                Chế độ luyện lại theo điểm yếu (AI sẽ tập trung kiểm tra các
+                mục sau):
+              </div>
+              <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                {focusWeaknesses.map((w, idx) => (
+                  <li key={idx}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <SetupForm
+            key={`${config.mode}-${config.role}-${config.level}`}
             initialConfig={config}
             isSubmitting={isSending}
             onStart={handleStart}
@@ -227,5 +382,19 @@ export default function InterviewPage() {
         />
       )}
     </main>
+  );
+}
+
+export default function InterviewPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex flex-1 items-center justify-center bg-zinc-50 px-6 py-16 text-sm text-zinc-500 dark:bg-zinc-950">
+          Đang tải phòng phỏng vấn...
+        </main>
+      }
+    >
+      <InterviewContent />
+    </Suspense>
   );
 }

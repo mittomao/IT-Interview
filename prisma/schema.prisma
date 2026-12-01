@@ -7,8 +7,84 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Model tạm để kiểm tra kết nối cơ sở dữ liệu (schema chính thức sẽ triển khai ở Phase 3)
+// Model tạm dùng cho /api/health kiểm tra kết nối DB
 model HealthCheck {
   id        Int      @id @default(autoincrement())
   createdAt DateTime @default(now())
+}
+
+model User {
+  id         String      @id @default(cuid())
+  guestToken String      @unique
+  email      String?     @unique
+  name       String?
+  interviews Interview[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+}
+
+model Interview {
+  id              String           @id @default(cuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode            String
+  role            String
+  level           String
+  currentRound    Int              @default(1)
+  difficulty      String           @default("medium")
+  status          String           @default("in_progress")
+  focusWeaknesses Json?
+  messages        Message[]
+  questionResults QuestionResult[]
+  report          Report?
+  startedAt       DateTime         @default(now())
+  endedAt         DateTime?
+
+  @@index([userId, startedAt])
+}
+
+model Message {
+  id           String    @id @default(cuid())
+  interviewId  String
+  interview    Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  sender       String
+  round        Int
+  content          String
+  answerAssessment String?
+  hint             String?
+  turnFeedback     String?
+  sampleAnswer     String?
+  hintUsed     Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+
+  @@index([interviewId, createdAt])
+}
+
+model QuestionResult {
+  id                     String    @id @default(cuid())
+  interviewId            String
+  interview              Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  round                  Int
+  questionSummary        String
+  candidateAnswerSummary String
+  score                  Int
+  feedback               String
+  sampleAnswer           String
+  createdAt              DateTime  @default(now())
+
+  @@index([interviewId, round])
+}
+
+model Report {
+  id              String    @id @default(cuid())
+  interviewId     String    @unique
+  interview       Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  totalScore      Int
+  readiness       String
+  summary         String
+  criteriaScores  Json
+  strengths       Json
+  weaknesses      Json
+  recommendations Json
+  createdAt       DateTime  @default(now())
 }

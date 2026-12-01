@@ -24,6 +24,8 @@ export type DifficultyAction =
 
 export type DifficultyLevel = "easy" | "medium" | "hard";
 
+export type AnswerAssessment = "correct" | "partial" | "incorrect";
+
 export type ReadinessLevel = "Pass" | "Borderline" | "Fail";
 
 export type CriteriaKey =
@@ -46,6 +48,8 @@ export interface ChatMessage {
   content: string;
   /** Gợi ý cho câu hỏi của Tech Leader (chỉ dùng ở chế độ Luyện tập) */
   hint?: string | null;
+  /** Mức độ chính xác của câu trả lời trước đó (chỉ hiển thị ở chế độ Luyện tập) */
+  answerAssessment?: AnswerAssessment | null;
   /** Phản hồi ngắn cho câu trả lời trước đó (chỉ dùng ở chế độ Luyện tập) */
   turnFeedback?: string | null;
   /** Đáp án mẫu tham khảo cho câu trả lời trước đó (chỉ dùng ở chế độ Luyện tập) */
@@ -58,6 +62,7 @@ export interface LeaderTurnResponse {
   currentRound: InterviewRound;
   difficulty: DifficultyLevel;
   difficultyAction: DifficultyAction;
+  answerAssessment: AnswerAssessment | null;
   hint: string | null;
   turnFeedback: string | null;
   sampleAnswer: string | null;

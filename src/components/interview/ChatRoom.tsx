@@ -2,12 +2,40 @@
 
 import { useEffect, useRef, useState } from "react";
 import type {
+  AnswerAssessment,
   ChatMessage,
   DifficultyLevel,
   InterviewConfig,
   InterviewRound,
 } from "@/types/interview";
 import { RoundStepper } from "./RoundStepper";
+
+const ASSESSMENT_STYLES: Record<
+  AnswerAssessment,
+  { container: string; badge: string; label: string }
+> = {
+  correct: {
+    container:
+      "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-100",
+    badge:
+      "bg-emerald-200/80 text-emerald-900 dark:bg-emerald-900/80 dark:text-emerald-200",
+    label: "Chính xác",
+  },
+  partial: {
+    container:
+      "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100",
+    badge:
+      "bg-amber-200/80 text-amber-900 dark:bg-amber-900/80 dark:text-amber-200",
+    label: "Cần bổ sung",
+  },
+  incorrect: {
+    container:
+      "border-red-200 bg-red-50 text-red-950 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-100",
+    badge:
+      "bg-red-200/80 text-red-900 dark:bg-red-900/80 dark:text-red-200",
+    label: "Chưa đúng",
+  },
+};
 
 interface ChatRoomProps {
   config: InterviewConfig;
@@ -116,8 +144,25 @@ export function ChatRoom({
 
               {/* Phản hồi ngắn & đáp án mẫu cho câu trả lời trước (chế độ Luyện tập) */}
               {isLeader && isPractice && msg.turnFeedback && (
-                <div className="mb-2 w-full max-w-[88%] rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-200">
-                  <div className="font-semibold">Phản hồi câu vừa rồi:</div>
+                <div
+                  className={`mb-2 w-full max-w-[88%] rounded-xl border p-3 text-xs leading-5 ${
+                    msg.answerAssessment
+                      ? ASSESSMENT_STYLES[msg.answerAssessment].container
+                      : "border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-200"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">
+                      Nhận xét câu trả lời vừa rồi:
+                    </span>
+                    {msg.answerAssessment && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ASSESSMENT_STYLES[msg.answerAssessment].badge}`}
+                      >
+                        {ASSESSMENT_STYLES[msg.answerAssessment].label}
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-1">{msg.turnFeedback}</p>
 
                   {msg.sampleAnswer && (

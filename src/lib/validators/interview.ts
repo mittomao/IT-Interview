@@ -47,18 +47,32 @@ export const transcriptItemSchema = z.object({
   content: z.string().trim().min(1),
 });
 
+export const createInterviewSchema = z.object({
+  config: interviewConfigSchema,
+  focusWeaknesses: z.array(z.string().trim().min(1)).max(10).optional(),
+});
+
 export const chatRequestSchema = z.object({
+  interviewId: z.string().trim().min(1).optional(),
   config: interviewConfigSchema,
   currentRound: interviewRoundSchema,
   currentDifficulty: difficultyLevelSchema,
+  focusWeaknesses: z.array(z.string().trim().min(1)).max(10).optional(),
   messages: z.array(transcriptItemSchema).max(60),
 });
+
+export const answerAssessmentSchema = z.enum([
+  "correct",
+  "partial",
+  "incorrect",
+]);
 
 export const leaderTurnResponseSchema = z.object({
   message: z.string().trim().min(1),
   currentRound: interviewRoundSchema,
   difficulty: difficultyLevelSchema,
   difficultyAction: difficultyActionSchema,
+  answerAssessment: answerAssessmentSchema.nullable(),
   hint: z.string().nullable(),
   turnFeedback: z.string().nullable(),
   sampleAnswer: z.string().nullable(),
@@ -66,6 +80,7 @@ export const leaderTurnResponseSchema = z.object({
 });
 
 export const evaluateRequestSchema = z.object({
+  interviewId: z.string().trim().min(1).optional(),
   config: interviewConfigSchema,
   messages: z
     .array(transcriptItemSchema)

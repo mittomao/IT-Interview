@@ -2,14 +2,14 @@ import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import { getEnv } from "@/lib/env";
 
-// Danh sách model ưu tiên theo độ ổn định và tốc độ; tự động fallback nếu model bị quá tải (503/429)
+// Danh sách model ưu tiên theo độ ổn định và tốc độ; tự động fallback nếu model bị quá tải (503/429/504)
 const MODEL_CANDIDATES = [
   "gemini-3.5-flash",
   "gemini-3.5-flash-lite",
-  "gemini-3.8-flash",
+  "gemini-3.1-flash-lite",
 ] as const;
 
-const REQUEST_TIMEOUT_MS = 25000;
+const REQUEST_TIMEOUT_MS = 45000;
 
 function createGeminiClient(): GoogleGenAI {
   const { GEMINI_API_KEY } = getEnv();
@@ -24,6 +24,8 @@ function isRetryableModelError(error: unknown): boolean {
   return (
     text.includes("503") ||
     text.includes("UNAVAILABLE") ||
+    text.includes("504") ||
+    text.includes("DEADLINE_EXCEEDED") ||
     text.includes("429") ||
     text.includes("RESOURCE_EXHAUSTED") ||
     text.includes("404") ||
@@ -90,7 +92,7 @@ export async function generateStructuredJson<T extends z.ZodTypeAny>({
 
       if (isRetryableModelError(error)) {
         throw new Error(
-          "Hệ thống AI đang quá tải tạm thời. Vui lòng thử lại sau vài giây."
+          "Hệ thống AI phản hồi chậm hoặc đang quá tải tạm thời. Vui lòng thử lại sau vài giây."
         );
       }
       throw error;

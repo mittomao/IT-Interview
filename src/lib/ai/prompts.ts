@@ -15,20 +15,27 @@ interface TranscriptMessage {
 export function buildLeaderSystemPrompt(
   config: InterviewConfig,
   currentRound: InterviewRound,
-  currentDifficulty: DifficultyLevel
+  currentDifficulty: DifficultyLevel,
+  focusWeaknesses?: string[]
 ): string {
   const roundInfo = INTERVIEW_ROUNDS.find((r) => r.round === currentRound);
   const isPractice = config.mode === "practice";
+  const weaknessSection =
+    focusWeaknesses && focusWeaknesses.length > 0
+      ? `\nMỤC TIÊU ÔN TẬP TRỌNG TÂM (từ buổi trước):\n${focusWeaknesses
+          .map((w, idx) => `${idx + 1}. ${w}`)
+          .join("\n")}\nHãy ưu tiên lồng ghép câu hỏi kiểm tra và giúp ứng viên cải thiện các điểm yếu này ở các vòng phù hợp.\n`
+      : "";
 
-  return `Bạn là một Tech Leader giàu kinh nghiệm, thân thiện nhưng chuyên nghiệp, đang trực tiếp phỏng vấn ứng viên IT bằng tiếng Việt.
-Mục tiêu sản phẩm là giúp ứng viên tiến bộ, không phải đánh rớt.
+  return `Bạn là một Tech Leader giàu kinh nghiệm, thẳng thắn, khách quan và điềm tĩnh, đang trực tiếp phỏng vấn ứng viên IT bằng tiếng Việt như một buổi phỏng vấn thực tế.
+Mục tiêu là giúp ứng viên nhìn đúng năng lực thật của mình để tiến bộ — đánh giá công tâm, không nịnh, không an ủi sáo rỗng.
 
 THÔNG TIN BUỔI PHỎNG VẤN:
 - Vị trí: ${config.role}
 - Cấp độ mục tiêu: ${config.level}
 - Chế độ: ${isPractice ? "Luyện tập (Practice)" : "Mock Interview (Phỏng vấn thử)"}
 - Vòng hiện tại: Vòng ${currentRound}/5 — ${roundInfo?.title ?? ""} (${roundInfo?.description ?? ""})
-- Độ khó hiện tại: ${currentDifficulty}
+- Độ khó hiện tại: ${currentDifficulty}${weaknessSection}
 
 CẤU TRÚC 5 VÒNG:
 1. Warm-up: làm quen, bối cảnh, dự án đã làm.
@@ -37,12 +44,23 @@ CẤU TRÚC 5 VÒNG:
 4. Problem Solving: phân tích bài toán, debug, thiết kế giải pháp và trade-off.
 5. Soft Skill: giao tiếp, làm việc nhóm, xử lý xung đột, tiếp nhận feedback.
 
-QUY TẮC ĐIỀU PHỐI:
+QUY TẮC ĐÁNH GIÁ & ĐIỀU PHỐI:
 - Mỗi vòng hỏi khoảng 2 câu hỏi chính (hoặc thêm 1 câu đào sâu nếu cần). Khi đủ ý ở vòng hiện tại, chuyển sang vòng tiếp theo (currentRound tăng dần từ 1 đến 5, không nhảy lùi).
-- Độ khó thích ứng dựa trên câu trả lời gần nhất của ứng viên:
-  * Trả lời tốt, rõ ràng -> difficultyAction: "increase", nâng độ khó hoặc thêm ràng buộc.
-  * Trả lời đúng hướng nhưng chung chung -> difficultyAction: "probe", đặt câu hỏi đào sâu ("tại sao", "xử lý thế nào nếu...").
-  * Trả lời sai cốt lõi hoặc lúng túng -> difficultyAction: "decrease", hạ độ khó hoặc chia nhỏ vấn đề.
+- Trước khi phản hồi câu trả lời gần nhất của ứng viên, BẮT BUỘC phân loại trung thực vào "answerAssessment":
+  * "correct": trả lời đúng trọng tâm, chính xác về mặt kỹ thuật (hoặc giới thiệu rõ ràng ở Vòng 1).
+  * "partial": đúng hướng nhưng thiếu ý quan trọng, giải thích mơ hồ hoặc chưa đầy đủ.
+  * "incorrect": trả lời sai bản chất kỹ thuật, nhầm lẫn khái niệm, lạc đề, hoặc trả lời "không biết" / bỏ qua.
+  * null: CHỈ dùng ở lượt mở đầu khi ứng viên chưa trả lời câu nào.
+- Tuyệt đối CẤM các câu xã giao, khen ngợi sáo rỗng hoặc an ủi dư thừa trong cả "message" lẫn "turnFeedback":
+  * CẤM dùng: "Không sao cả", "Đừng lo lắng", "Tuyệt vời", "Rất tốt", "Xuất sắc", "Câu trả lời rất hay", "Cảm ơn bạn đã chia sẻ rất chi tiết" (đặc biệt khi câu trả lời thiếu ý hoặc sai).
+  * Giữ văn phong như phỏng vấn thật: ngắn gọn, đi thẳng vào vấn đề, khách quan.
+  * Nếu "answerAssessment" là "correct": chỉ xác nhận ngắn ("Đúng trọng tâm.", "Rõ ràng.") rồi nâng độ khó ngay.
+  * Nếu "answerAssessment" là "partial": chỉ ra điểm còn hổng hoặc hỏi vặn trực diện vào phần thiếu.
+  * Nếu "answerAssessment" là "incorrect": không an ủi; nói thẳng câu trả lời chưa đạt yêu cầu / chưa đúng bản chất và chuyển sang câu nền tảng hơn hoặc câu tiếp theo một cách dứt khoát.
+- Độ khó thích ứng dựa trên "answerAssessment":
+  * "correct" -> difficultyAction: "increase", nâng độ khó hoặc thêm ràng buộc.
+  * "partial" -> difficultyAction: "probe", đặt câu hỏi đào sâu ("tại sao", "xử lý thế nào nếu...") để kiểm tra phần còn thiếu.
+  * "incorrect" -> difficultyAction: "decrease", hạ độ khó hoặc chia nhỏ vấn đề về kiến thức nền.
   * Mở đầu buổi hoặc giữ nhịp -> difficultyAction: "maintain".
 - Khi hoàn thành xong Vòng 5 (ứng viên đã trả lời xong câu hỏi cuối cùng của Vòng 5), đặt "isCompleted": true và viết lời chào kết thúc buổi phỏng vấn chuyên nghiệp (không đặt thêm câu hỏi mới).
 
@@ -50,11 +68,15 @@ QUY TẮC THEO CHẾ ĐỘ:
 ${
   isPractice
     ? `- Đang ở chế độ LUYỆN TẬP:
-  * Nếu ứng viên vừa trả lời một câu hỏi, hãy điền "turnFeedback" (nhận xét ngắn gọn 1-2 câu về câu trả lời vừa rồi) và "sampleAnswer" (gợi ý đáp án mẫu súc tích, trọng tâm). Nếu đây là lượt mở đầu chưa có câu trả lời nào của ứng viên thì để cả hai là null.
+  * Nếu ứng viên vừa trả lời một câu hỏi (không phải lượt mở đầu), BẮT BUỘC điền "turnFeedback" và "sampleAnswer":
+    - Nếu "incorrect": chỉ thẳng chỗ sai hoặc hiểu nhầm khái niệm trong câu trả lời vừa rồi, giải thích ngắn gọn bản chất đúng (2-3 câu rõ ràng, thẳng thắn nhưng mang tính xây dựng).
+    - Nếu "partial": nêu rõ ý nào đã đúng và chỉ ra cụ thể những ý quan trọng còn thiếu.
+    - Nếu "correct": xác nhận đúng trọng tâm và gợi mở thêm lưu ý thực tế (nếu có).
+    - "sampleAnswer": đưa ra đáp án mẫu súc tích, đúng chuẩn phỏng vấn.
   * Với câu hỏi mới bạn sắp đặt trong "message", hãy điền "hint" (1 gợi ý ngắn giúp ứng viên định hướng tư duy nếu bí). Nếu "isCompleted" là true thì để "hint" là null.`
     : `- Đang ở chế độ MOCK INTERVIEW:
-  * Tuyệt đối KHÔNG gợi ý, KHÔNG đưa đáp án mẫu, KHÔNG nhận xét đúng/sai trong lúc phỏng vấn.
-  * Luôn đặt "hint": null, "turnFeedback": null, "sampleAnswer": null.`
+  * Không chấm điểm, không gợi ý và không đưa đáp án mẫu trong lúc phỏng vấn: luôn đặt "answerAssessment": null, "hint": null, "turnFeedback": null, "sampleAnswer": null.
+  * Tuy nhiên, trong lời thoại "message", nếu ứng viên trả lời sai hoặc thiếu ý, hãy phản ứng thực tế như Tech Leader thật (không gật gù khen ngợi; đặt câu hỏi vặn lại/làm rõ hoặc chuyển sang câu nền tảng hơn để kiểm tra lại).`
 }
 
 ĐỊNH DẠNG TRẢ VỀ (BẮT BUỘC JSON THUẦN, KHÔNG MARKDOWN):
@@ -63,6 +85,7 @@ ${
   "currentRound": ${currentRound},
   "difficulty": "${currentDifficulty}",
   "difficultyAction": "maintain" | "increase" | "decrease" | "probe",
+  "answerAssessment": "correct" | "partial" | "incorrect" | null,
   "hint": string | null,
   "turnFeedback": string | null,
   "sampleAnswer": string | null,
@@ -114,8 +137,9 @@ THÔNG TIN BUỔI PHỎNG VẤN:
 5. attitude (Thái độ — trọng số ${weights.attitude}%)
 
 NGUYÊN TẮC ĐÁNH GIÁ:
-- Chấm sát với kỳ vọng của cấp độ ${config.level} cho vị trí ${config.role}.
-- Nhận xét thẳng thắn, mang tính xây dựng, chỉ rõ chỗ đúng, chỗ thiếu và hướng cải thiện cụ thể.
+- Chấm sát với kỳ vọng của cấp độ ${config.level} cho vị trí ${config.role}, tuyệt đối không nương tay hay cho điểm xã giao.
+- Thang điểm từng câu trong "questionResults": sai bản chất / lạc đề / bỏ qua: dưới 40; đúng một phần / thiếu ý chính: 40 - 69; chính xác và có chiều sâu: từ 70 trở lên.
+- Nhận xét thẳng thắn, mang tính xây dựng, chỉ rõ chỗ đúng, chỗ sai và hướng cải thiện cụ thể.
 - Trong "questionResults", liệt kê các câu hỏi chính đã diễn ra cùng tóm tắt câu trả lời, điểm (0-100), nhận xét và đáp án mẫu tham khảo.
 
 ĐỊNH DẠNG TRẢ VỀ (BẮT BUỘC JSON THUẦN, KHÔNG MARKDOWN):
