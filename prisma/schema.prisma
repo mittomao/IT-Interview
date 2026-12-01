@@ -34,6 +34,8 @@ model Interview {
   difficulty      String           @default("medium")
   status          String           @default("in_progress")
   focusWeaknesses Json?
+  jobDescription  String?
+  cvSummary       String?
   messages        Message[]
   questionResults QuestionResult[]
   report          Report?
@@ -50,6 +52,8 @@ model Message {
   sender       String
   round        Int
   content          String
+  codeSnippet      String?
+  codeLanguage     String?
   answerAssessment String?
   hint             String?
   turnFeedback     String?

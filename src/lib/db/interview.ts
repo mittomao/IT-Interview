@@ -23,6 +23,8 @@ export async function createInterviewSession(
       currentRound: 1,
       difficulty: "medium",
       status: "in_progress",
+      jobDescription: config.jobDescription || null,
+      cvSummary: config.cvSummary || null,
       focusWeaknesses:
         focusWeaknesses && focusWeaknesses.length > 0
           ? (focusWeaknesses as Prisma.InputJsonValue)
@@ -70,7 +72,12 @@ export async function listUserInterviews(userId: string) {
 export async function appendTurnMessages(params: {
   interviewId: string;
   userId: string;
-  candidateMessage?: { round: InterviewRound; content: string };
+  candidateMessage?: {
+    round: InterviewRound;
+    content: string;
+    codeSnippet?: string | null;
+    codeLanguage?: string | null;
+  };
   leaderTurn: LeaderTurnResponse;
 }) {
   const prisma = getPrisma();
@@ -92,6 +99,8 @@ export async function appendTurnMessages(params: {
           sender: "candidate",
           round: candidateMessage.round,
           content: candidateMessage.content,
+          codeSnippet: candidateMessage.codeSnippet ?? null,
+          codeLanguage: candidateMessage.codeLanguage ?? null,
         },
       });
     }

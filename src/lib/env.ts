@@ -33,3 +33,24 @@ export function getEnv(): ServerEnv {
 
   return parsed.data;
 }
+
+/**
+ * Kiểm tra server có cho phép dùng GEMINI_API_KEY mặc định hay bắt buộc BYOK.
+ * Mặc định trả về true nếu chưa cấu hình biến ALLOW_DEFAULT_GEMINI_KEY.
+ */
+export function isDefaultGeminiKeyAllowed(): boolean {
+  const raw = process.env.ALLOW_DEFAULT_GEMINI_KEY?.trim().toLowerCase();
+  return raw !== "false";
+}
+
+/**
+ * Đọc GEMINI_API_KEY tùy chọn ở server cho chế độ BYOK linh hoạt.
+ * Trả về null nếu server tắt key mặc định hoặc không cấu hình key.
+ */
+export function getOptionalGeminiApiKey(): string | null {
+  if (!isDefaultGeminiKeyAllowed()) {
+    return null;
+  }
+  const value = process.env.GEMINI_API_KEY?.trim();
+  return value && value.length > 0 ? value : null;
+}

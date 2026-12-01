@@ -1,3 +1,5 @@
+"use client";
+
 import type {
   EvaluationReport,
   InterviewConfig,
@@ -25,6 +27,50 @@ const READINESS_STYLES: Record<
   },
 };
 
+function buildMarkdownReport(
+  config: InterviewConfig,
+  report: EvaluationReport
+): string {
+  const criteriaLines = report.criteria
+    .map(
+      (c) =>
+        `- **${c.label} (${c.weight}%):** ${c.score}/100 — ${c.comment}`
+    )
+    .join("\n");
+
+  const questionLines = report.questionResults
+    .map(
+      (q, i) =>
+        `### Câu ${i + 1} (Vòng ${q.round}) — ${q.score}/100\n- **Câu hỏi:** ${q.questionSummary}\n- **Câu trả lời:** ${q.candidateAnswerSummary}\n- **Nhận xét:** ${q.feedback}\n- **Đáp án mẫu:** ${q.sampleAnswer}`
+    )
+    .join("\n\n");
+
+  return `# Báo cáo Phỏng vấn IT — ${config.role} (${config.level})
+
+- **Chế độ:** ${config.mode === "mock" ? "Mock Interview" : "Luyện tập"}
+- **Điểm tổng:** ${report.totalScore}/100
+- **Mức sẵn sàng:** ${report.readiness}
+
+## Tóm tắt
+${report.summary}
+
+## Điểm chi tiết 5 tiêu chí
+${criteriaLines}
+
+## Điểm mạnh
+${report.strengths.map((s) => `- ${s}`).join("\n")}
+
+## Điểm cần cải thiện
+${report.weaknesses.map((w) => `- ${w}`).join("\n")}
+
+## Gợi ý ôn tập
+${report.recommendations.map((r) => `- ${r}`).join("\n")}
+
+## Ôn tập từng câu hỏi
+${questionLines}
+`;
+}
+
 interface EvaluationReportProps {
   config: InterviewConfig;
   report: EvaluationReport;
@@ -37,6 +83,19 @@ export function EvaluationReportView({
   onRestart,
 }: EvaluationReportProps) {
   const readinessStyle = READINESS_STYLES[report.readiness];
+
+  function handleDownloadMarkdown() {
+    const md = buildMarkdownReport(config, report);
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `bao-cao-phong-van-${config.role.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.md`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
@@ -70,6 +129,23 @@ export function EvaluationReportView({
         <p className="mt-4 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
           {report.summary}
         </p>
+
+        <div className="mt-5 flex flex-wrap gap-2 print:hidden">
+          <button
+            type="button"
+            onClick={handleDownloadMarkdown}
+            className="inline-flex h-9 items-center justify-center rounded-lg border border-zinc-300 bg-white px-3.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          >
+            Tải báo cáo (.md)
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex h-9 items-center justify-center rounded-lg border border-zinc-300 bg-white px-3.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          >
+            In / Lưu PDF
+          </button>
+        </div>
       </section>
 
       {/* Bảng 5 tiêu chí */}
@@ -184,7 +260,7 @@ export function EvaluationReportView({
         </section>
       )}
 
-      <div className="flex justify-center">
+      <div className="flex justify-center print:hidden">
         <button
           type="button"
           onClick={onRestart}

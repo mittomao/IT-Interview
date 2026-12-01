@@ -38,22 +38,38 @@ export default function HistoryPage() {
   const [interviews, setInterviews] = useState<HistoryInterviewItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+  const [recoverInput, setRecoverInput] = useState("");
+  const [recoverStatus, setRecoverStatus] = useState<string | null>(null);
+  const [isRecovering, setIsRecovering] = useState(false);
+
+  async function fetchInterviews() {
+    const res = await fetch("/api/interviews");
+    const data = (await res.json()) as {
+      interviews?: HistoryInterviewItem[];
+      error?: string;
+    };
+    if (!res.ok || data.error) {
+      throw new Error(data.error ?? "Không thể tải lịch sử phỏng vấn.");
+    }
+    return data.interviews ?? [];
+  }
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadHistory() {
       try {
-        const res = await fetch("/api/interviews");
-        const data = (await res.json()) as {
-          interviews?: HistoryInterviewItem[];
-          error?: string;
+        const [items, sessionRes] = await Promise.all([
+          fetchInterviews(),
+          fetch("/api/session"),
+        ]);
+        const sessionData = (await sessionRes.json()) as {
+          recoveryCode?: string;
         };
-        if (!res.ok || data.error) {
-          throw new Error(data.error ?? "Không thể tải lịch sử phỏng vấn.");
-        }
         if (!cancelled) {
-          setInterviews(data.interviews ?? []);
+          setInterviews(items);
+          setRecoveryCode(sessionData.recoveryCode ?? null);
         }
       } catch (err) {
         if (!cancelled) {
@@ -73,6 +89,51 @@ export default function HistoryPage() {
       cancelled = true;
     };
   }, []);
+
+  async function handleCopyRecoveryCode() {
+    if (!recoveryCode) return;
+    try {
+      await navigator.clipboard.writeText(recoveryCode);
+      setRecoverStatus("Đã sao chép mã khôi phục phiên.");
+    } catch {
+      setRecoverStatus("Không thể tự sao chép, vui lòng copy thủ công.");
+    }
+  }
+
+  async function handleRecoverSession(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = recoverInput.trim();
+    if (!trimmed) return;
+
+    setIsRecovering(true);
+    setRecoverStatus(null);
+    try {
+      const res = await fetch("/api/session/recover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recoveryCode: trimmed }),
+      });
+      const data = (await res.json()) as {
+        recoveryCode?: string;
+        error?: string;
+      };
+      if (!res.ok || data.error) {
+        throw new Error(data.error ?? "Không thể khôi phục phiên.");
+      }
+
+      const items = await fetchInterviews();
+      setInterviews(items);
+      setRecoveryCode(data.recoveryCode ?? trimmed);
+      setRecoverInput("");
+      setRecoverStatus("Đã khôi phục lịch sử phỏng vấn thành công.");
+    } catch (err) {
+      setRecoverStatus(
+        err instanceof Error ? err.message : "Lỗi khi khôi phục phiên."
+      );
+    } finally {
+      setIsRecovering(false);
+    }
+  }
 
   async function handleDelete(id: string) {
     try {
@@ -214,6 +275,61 @@ export default function HistoryPage() {
         )}
 
         <ProgressCharts trendData={trendData} criteriaData={criteriaData} />
+
+        {/* Mã khôi phục & đồng bộ thiết bị */}
+        <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">
+                Mã khôi phục & Đồng bộ thiết bị
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                Lưu mã này để lấy lại lịch sử phỏng vấn khi đổi trình duyệt hoặc
+                thiết bị.
+              </p>
+            </div>
+            {recoveryCode && (
+              <div className="flex items-center gap-2">
+                <code className="rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-mono text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+                  {recoveryCode}
+                </code>
+                <button
+                  type="button"
+                  onClick={handleCopyRecoveryCode}
+                  className="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                >
+                  Sao chép
+                </button>
+              </div>
+            )}
+          </div>
+
+          <form
+            onSubmit={handleRecoverSession}
+            className="mt-3 flex flex-col gap-2 sm:flex-row"
+          >
+            <input
+              type="text"
+              value={recoverInput}
+              onChange={(e) => setRecoverInput(e.target.value)}
+              placeholder="Nhập mã khôi phục từ thiết bị khác..."
+              className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-xs text-zinc-900 outline-none focus:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            />
+            <button
+              type="submit"
+              disabled={!recoverInput.trim() || isRecovering}
+              className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-zinc-900 px-4 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+            >
+              {isRecovering ? "Đang khôi phục..." : "Khôi phục phiên"}
+            </button>
+          </form>
+
+          {recoverStatus && (
+            <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-300">
+              {recoverStatus}
+            </p>
+          )}
+        </section>
 
         {/* Danh sách các buổi phỏng vấn */}
         <section className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">

@@ -10,6 +10,20 @@ interface TranscriptMessage {
   sender: "leader" | "candidate";
   round: InterviewRound;
   content: string;
+  codeSnippet?: string | null;
+  codeLanguage?: string | null;
+}
+
+function formatTranscriptMessages(messages: TranscriptMessage[]): string {
+  return messages
+    .map((msg, idx) => {
+      const speaker = msg.sender === "leader" ? "Tech Leader" : "Ứng viên";
+      const codeBlock = msg.codeSnippet
+        ? `\n[Code (${msg.codeLanguage ?? "text"})]:\n\`\`\`${msg.codeLanguage ?? ""}\n${msg.codeSnippet}\n\`\`\``
+        : "";
+      return `[${idx + 1}] (Vòng ${msg.round}) ${speaker}: ${msg.content}${codeBlock}`;
+    })
+    .join("\n");
 }
 
 export function buildLeaderSystemPrompt(
@@ -27,6 +41,17 @@ export function buildLeaderSystemPrompt(
           .join("\n")}\nHãy ưu tiên lồng ghép câu hỏi kiểm tra và giúp ứng viên cải thiện các điểm yếu này ở các vòng phù hợp.\n`
       : "";
 
+  const jdSection = config.jobDescription
+    ? `\nMÔ TẢ CÔNG VIỆC (JD) MỤC TIÊU:\n${config.jobDescription}\nHãy ưu tiên đặt câu hỏi bám sát tech stack và yêu cầu trong JD này.\n`
+    : "";
+  const cvSection = config.cvSummary
+    ? `\nHỒ SƠ ỨNG VIÊN (CV):\n${config.cvSummary}\nHãy đối chiếu kinh nghiệm/dự án trong CV để hỏi đào sâu hoặc kiểm chứng tính xác thực.\n`
+    : "";
+  const codeSection =
+    currentRound === 3 || currentRound === 4
+      ? "\nLƯU Ý CODE EDITOR: Phòng phỏng vấn có sẵn Code Editor. Nếu phù hợp (đặc biệt ở Vòng 3-4), bạn có thể yêu cầu ứng viên viết đoạn code/SQL ngắn vào Code Editor. Nếu ứng viên có gửi kèm [Code], BẮT BUỘC nhận xét trực tiếp tính đúng đắn, bug, edge case và độ phức tạp của đoạn code đó.\n"
+      : "";
+
   return `Bạn là một Tech Leader giàu kinh nghiệm, thẳng thắn, khách quan và điềm tĩnh, đang trực tiếp phỏng vấn ứng viên IT bằng tiếng Việt như một buổi phỏng vấn thực tế.
 Mục tiêu là giúp ứng viên nhìn đúng năng lực thật của mình để tiến bộ — đánh giá công tâm, không nịnh, không an ủi sáo rỗng.
 
@@ -35,7 +60,7 @@ THÔNG TIN BUỔI PHỎNG VẤN:
 - Cấp độ mục tiêu: ${config.level}
 - Chế độ: ${isPractice ? "Luyện tập (Practice)" : "Mock Interview (Phỏng vấn thử)"}
 - Vòng hiện tại: Vòng ${currentRound}/5 — ${roundInfo?.title ?? ""} (${roundInfo?.description ?? ""})
-- Độ khó hiện tại: ${currentDifficulty}${weaknessSection}
+- Độ khó hiện tại: ${currentDifficulty}${jdSection}${cvSection}${weaknessSection}${codeSection}
 
 CẤU TRÚC 5 VÒNG:
 1. Warm-up: làm quen, bối cảnh, dự án đã làm.
@@ -98,14 +123,7 @@ export function buildLeaderUserPrompt(messages: TranscriptMessage[]): string {
     return "Buổi phỏng vấn bắt đầu. Hãy chào ứng viên ngắn gọn và đặt câu hỏi đầu tiên cho Vòng 1 (Warm-up).";
   }
 
-  const formatted = messages
-    .map(
-      (msg, idx) =>
-        `[${idx + 1}] (Vòng ${msg.round}) ${
-          msg.sender === "leader" ? "Tech Leader" : "Ứng viên"
-        }: ${msg.content}`
-    )
-    .join("\n");
+  const formatted = formatTranscriptMessages(messages);
 
   return `Lịch sử hội thoại tính đến hiện tại:\n${formatted}\n\nHãy phản hồi lượt tiếp theo của Tech Leader dưới dạng JSON đúng cấu trúc.`;
 }
@@ -171,14 +189,7 @@ NGUYÊN TẮC ĐÁNH GIÁ:
 export function buildEvaluatorUserPrompt(
   messages: TranscriptMessage[]
 ): string {
-  const formatted = messages
-    .map(
-      (msg, idx) =>
-        `[${idx + 1}] (Vòng ${msg.round}) ${
-          msg.sender === "leader" ? "Tech Leader" : "Ứng viên"
-        }: ${msg.content}`
-    )
-    .join("\n");
+  const formatted = formatTranscriptMessages(messages);
 
   return `Transcript toàn bộ buổi phỏng vấn:\n${formatted}\n\nHãy đánh giá và trả về JSON đúng cấu trúc.`;
 }

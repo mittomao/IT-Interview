@@ -35,16 +35,29 @@ export const difficultyActionSchema = z.enum([
   "maintain",
 ]);
 
+export const codeLanguageSchema = z.enum([
+  "typescript",
+  "javascript",
+  "python",
+  "java",
+  "sql",
+  "go",
+]);
+
 export const interviewConfigSchema = z.object({
   mode: interviewModeSchema,
   role: interviewRoleSchema,
   level: interviewLevelSchema,
+  jobDescription: z.string().trim().max(8000).optional(),
+  cvSummary: z.string().trim().max(8000).optional(),
 });
 
 export const transcriptItemSchema = z.object({
   sender: z.enum(["leader", "candidate"]),
   round: interviewRoundSchema,
   content: z.string().trim().min(1),
+  codeSnippet: z.string().max(15000).nullable().optional(),
+  codeLanguage: codeLanguageSchema.nullable().optional(),
 });
 
 export const createInterviewSchema = z.object({

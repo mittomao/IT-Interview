@@ -4,6 +4,7 @@ import {
   evaluatorAiOutputSchema,
 } from "@/lib/validators/interview";
 import { generateStructuredJson } from "@/lib/ai/gemini";
+import { extractUserGeminiKey } from "@/lib/ai/request-key";
 import {
   buildEvaluatorSystemPrompt,
   buildEvaluatorUserPrompt,
@@ -11,9 +12,17 @@ import {
 import { buildEvaluationReport } from "@/lib/scoring/rubric";
 import { attachGuestCookie, getOrCreateGuestUser } from "@/lib/db/session";
 import { saveEvaluationResult } from "@/lib/db/interview";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
+    const rateLimitResponse = checkRateLimit(request, {
+      keyPrefix: "interview-evaluate",
+      limit: 10,
+      windowMs: 60_000,
+    });
+    if (rateLimitResponse) return rateLimitResponse;
+
     const body: unknown = await request.json();
     const parsed = evaluateRequestSchema.safeParse(body);
 
@@ -29,11 +38,14 @@ export async function POST(request: Request) {
     const systemInstruction = buildEvaluatorSystemPrompt(config, endedEarly);
     const userPrompt = buildEvaluatorUserPrompt(messages);
 
+    const userApiKey = extractUserGeminiKey(request);
+
     const aiOutput = await generateStructuredJson({
       systemInstruction,
       userPrompt,
       schema: evaluatorAiOutputSchema,
       temperature: 0.2,
+      apiKey: userApiKey,
     });
 
     const report = buildEvaluationReport(config.level, aiOutput);

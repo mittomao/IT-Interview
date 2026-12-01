@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import type {
   AnswerAssessment,
   ChatMessage,
+  CodeLanguage,
   DifficultyLevel,
   EvaluationReport,
   InterviewConfig,
@@ -16,8 +17,13 @@ import type {
   LeaderTurnResponse,
 } from "@/types/interview";
 import { SetupForm } from "@/components/interview/SetupForm";
-import { ChatRoom } from "@/components/interview/ChatRoom";
+import {
+  ChatRoom,
+  type CandidateAnswerPayload,
+} from "@/components/interview/ChatRoom";
 import { EvaluationReportView } from "@/components/report/EvaluationReport";
+import { ApiKeyModal } from "@/components/interview/ApiKeyModal";
+import { buildAiHeaders, getStoredGeminiKey } from "@/lib/client/api-key";
 
 type PageStep = "setup" | "interview" | "report";
 
@@ -34,7 +40,10 @@ async function postJson<T>(
 ): Promise<T> {
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...buildAiHeaders(),
+    },
     body: JSON.stringify(payload),
   });
 
@@ -55,12 +64,16 @@ interface StoredInterviewResponse {
     level: InterviewLevel;
     currentRound: number;
     difficulty: DifficultyLevel;
+    jobDescription: string | null;
+    cvSummary: string | null;
     focusWeaknesses: string[] | null;
     messages: Array<{
       id: string;
       sender: "leader" | "candidate";
       round: number;
       content: string;
+      codeSnippet: string | null;
+      codeLanguage: CodeLanguage | null;
       answerAssessment: AnswerAssessment | null;
       hint: string | null;
       turnFeedback: string | null;
@@ -88,7 +101,26 @@ function InterviewContent() {
   const [isSending, setIsSending] = useState(false);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [failedAction, setFailedAction] = useState<"chat" | "evaluate" | null>(
+    null
+  );
   const [report, setReport] = useState<EvaluationReport | null>(null);
+  const [aiKeyState, setAiKeyState] = useState({
+    defaultKeyEnabled: true,
+    hasUserKey: false,
+  });
+
+  const handleKeyStateChange = useCallback(
+    (next: { defaultKeyEnabled: boolean; hasUserKey: boolean }) => {
+      setAiKeyState(next);
+      if (next.defaultKeyEnabled || next.hasUserKey) {
+        setErrorMessage((prev) =>
+          prev?.includes("Gemini API Key") ? null : prev
+        );
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     const targetId = resumeId || retryFromId;
@@ -107,6 +139,8 @@ function InterviewContent() {
           mode: data.interview.mode,
           role: data.interview.role,
           level: data.interview.level,
+          jobDescription: data.interview.jobDescription ?? undefined,
+          cvSummary: data.interview.cvSummary ?? undefined,
         };
         setConfig(loadedConfig);
 
@@ -121,6 +155,8 @@ function InterviewContent() {
               sender: m.sender,
               round: m.round as InterviewRound,
               content: m.content,
+              codeSnippet: m.codeSnippet,
+              codeLanguage: m.codeLanguage,
               answerAssessment: m.answerAssessment,
               hint: m.hint,
               turnFeedback: m.turnFeedback,
@@ -152,6 +188,7 @@ function InterviewContent() {
   ) {
     setIsSending(true);
     setErrorMessage(null);
+    setFailedAction(null);
 
     try {
       const data = await postJson<LeaderTurnResponse>(
@@ -166,6 +203,8 @@ function InterviewContent() {
             sender: m.sender,
             round: m.round,
             content: m.content,
+            codeSnippet: m.codeSnippet ?? null,
+            codeLanguage: m.codeLanguage ?? null,
           })),
         },
         "Không thể nhận câu hỏi từ Tech Leader."
@@ -189,6 +228,7 @@ function InterviewContent() {
       setIsCompleted(data.isCompleted);
       return true;
     } catch (error) {
+      setFailedAction("chat");
       setErrorMessage(
         error instanceof Error
           ? error.message
@@ -201,6 +241,13 @@ function InterviewContent() {
   }
 
   async function handleStart(newConfig: InterviewConfig) {
+    if (!aiKeyState.defaultKeyEnabled && !getStoredGeminiKey()) {
+      setErrorMessage(
+        "Thiếu Gemini API Key: Hệ thống hiện tắt key mặc định. Vui lòng bấm nút \"🔑 Cần nhập API Key\" ở góc trên để nhập API Key cá nhân trước khi bắt đầu."
+      );
+      return;
+    }
+
     setConfig(newConfig);
     setCurrentRound(1);
     setDifficulty("medium");
@@ -209,6 +256,7 @@ function InterviewContent() {
     setReport(null);
     setIsSending(true);
     setErrorMessage(null);
+    setFailedAction(null);
 
     try {
       const created = await postJson<{ interview: { id: string } }>(
@@ -244,14 +292,16 @@ function InterviewContent() {
     }
   }
 
-  async function handleSendAnswer(answer: string) {
+  async function handleSendAnswer(payload: CandidateAnswerPayload) {
     if (!interviewId) return;
 
     const candidateMsg: ChatMessage = {
       id: crypto.randomUUID(),
       sender: "candidate",
       round: currentRound,
-      content: answer,
+      content: payload.content,
+      codeSnippet: payload.codeSnippet ?? null,
+      codeLanguage: payload.codeLanguage ?? null,
     };
 
     const nextHistory = [...messages, candidateMsg];
@@ -270,6 +320,7 @@ function InterviewContent() {
   async function handleFinishInterview() {
     setIsEvaluating(true);
     setErrorMessage(null);
+    setFailedAction(null);
 
     try {
       const data = await postJson<EvaluationReport>(
@@ -281,6 +332,8 @@ function InterviewContent() {
             sender: m.sender,
             round: m.round,
             content: m.content,
+            codeSnippet: m.codeSnippet ?? null,
+            codeLanguage: m.codeLanguage ?? null,
           })),
           endedEarly: !isCompleted,
         },
@@ -290,6 +343,7 @@ function InterviewContent() {
       setReport(data);
       setStep("report");
     } catch (error) {
+      setFailedAction("evaluate");
       setErrorMessage(
         error instanceof Error
           ? error.message
@@ -297,6 +351,23 @@ function InterviewContent() {
       );
     } finally {
       setIsEvaluating(false);
+    }
+  }
+
+  async function handleRetryLastTurn() {
+    if (failedAction === "evaluate") {
+      await handleFinishInterview();
+      return;
+    }
+    if (failedAction === "chat" && interviewId) {
+      await requestLeaderTurn(
+        interviewId,
+        config,
+        currentRound,
+        difficulty,
+        messages,
+        focusWeaknesses
+      );
     }
   }
 
@@ -314,23 +385,34 @@ function InterviewContent() {
 
   return (
     <main className="flex flex-1 flex-col bg-zinc-50 px-4 py-8 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50 sm:px-6">
-      <div className="mx-auto mb-6 flex w-full max-w-4xl items-center justify-between">
+      <div className="mx-auto mb-6 flex w-full max-w-4xl flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
           className="text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
         >
           ← Trang chủ
         </Link>
-        <Link
-          href="/history"
-          className="text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-        >
-          Lịch sử & Tiến bộ
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <ApiKeyModal onKeyStateChange={handleKeyStateChange} />
+          <Link
+            href="/history"
+            className="text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+          >
+            Lịch sử & Tiến bộ
+          </Link>
+        </div>
       </div>
 
       {step === "setup" && (
         <div className="flex flex-col gap-4">
+          {!aiKeyState.defaultKeyEnabled && !aiKeyState.hasUserKey && (
+            <div className="mx-auto w-full max-w-2xl rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              <strong>Lưu ý:</strong> Hệ thống hiện không bật Gemini API Key mặc
+              định. Vui lòng bấm nút <strong>🔑 Cần nhập API Key</strong> ở góc
+              trên bên phải để nhập key cá nhân trước khi bắt đầu phỏng vấn.
+            </div>
+          )}
+
           {focusWeaknesses.length > 0 && (
             <div className="mx-auto w-full max-w-2xl rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
               <div className="font-semibold">
@@ -349,6 +431,7 @@ function InterviewContent() {
             key={`${config.mode}-${config.role}-${config.level}`}
             initialConfig={config}
             isSubmitting={isSending}
+            isMissingApiKey={!aiKeyState.defaultKeyEnabled && !aiKeyState.hasUserKey}
             onStart={handleStart}
           />
           {errorMessage && (
@@ -361,6 +444,8 @@ function InterviewContent() {
 
       {step === "interview" && (
         <ChatRoom
+          key={interviewId ?? "new"}
+          interviewId={interviewId}
           config={config}
           currentRound={currentRound}
           difficulty={difficulty}
@@ -368,7 +453,10 @@ function InterviewContent() {
           isCompleted={isCompleted}
           isSending={isSending}
           isEvaluating={isEvaluating}
+          isMissingApiKey={!aiKeyState.defaultKeyEnabled && !aiKeyState.hasUserKey}
           errorMessage={errorMessage}
+          canRetryLastTurn={failedAction !== null}
+          onRetryLastTurn={handleRetryLastTurn}
           onSendAnswer={handleSendAnswer}
           onFinishInterview={handleFinishInterview}
         />

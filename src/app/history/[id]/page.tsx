@@ -21,6 +21,8 @@ interface StoredMessage {
   sender: "leader" | "candidate";
   round: number;
   content: string;
+  codeSnippet: string | null;
+  codeLanguage: string | null;
   hint: string | null;
   turnFeedback: string | null;
   sampleAnswer: string | null;
@@ -202,6 +204,11 @@ function InterviewReviewContent() {
                     }`}
                   >
                     {msg.content}
+                    {msg.codeSnippet && (
+                      <pre className="mt-3 overflow-x-auto rounded-lg bg-zinc-950 p-3 font-mono text-xs text-zinc-100">
+                        <code>{msg.codeSnippet}</code>
+                      </pre>
+                    )}
                   </div>
                 </div>
               );

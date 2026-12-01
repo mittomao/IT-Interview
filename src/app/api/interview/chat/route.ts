@@ -4,15 +4,24 @@ import {
   leaderTurnResponseSchema,
 } from "@/lib/validators/interview";
 import { generateStructuredJson } from "@/lib/ai/gemini";
+import { extractUserGeminiKey } from "@/lib/ai/request-key";
 import {
   buildLeaderSystemPrompt,
   buildLeaderUserPrompt,
 } from "@/lib/ai/prompts";
 import { attachGuestCookie, getOrCreateGuestUser } from "@/lib/db/session";
 import { appendTurnMessages } from "@/lib/db/interview";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
+    const rateLimitResponse = checkRateLimit(request, {
+      keyPrefix: "interview-chat",
+      limit: 20,
+      windowMs: 60_000,
+    });
+    if (rateLimitResponse) return rateLimitResponse;
+
     const body: unknown = await request.json();
     const parsed = chatRequestSchema.safeParse(body);
 
@@ -40,11 +49,14 @@ export async function POST(request: Request) {
     );
     const userPrompt = buildLeaderUserPrompt(messages);
 
+    const userApiKey = extractUserGeminiKey(request);
+
     const aiResult = await generateStructuredJson({
       systemInstruction,
       userPrompt,
       schema: leaderTurnResponseSchema,
       temperature: 0.5,
+      apiKey: userApiKey,
     });
 
     // Bảo đảm chế độ Mock Interview không bao giờ trả đánh giá, gợi ý hay đáp án mẫu về client
@@ -67,7 +79,12 @@ export async function POST(request: Request) {
       const lastMessage = messages[messages.length - 1];
       const candidateMessage =
         lastMessage && lastMessage.sender === "candidate"
-          ? { round: lastMessage.round, content: lastMessage.content }
+          ? {
+              round: lastMessage.round,
+              content: lastMessage.content,
+              codeSnippet: lastMessage.codeSnippet ?? null,
+              codeLanguage: lastMessage.codeLanguage ?? null,
+            }
           : undefined;
 
       await appendTurnMessages({

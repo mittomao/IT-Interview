@@ -26,6 +26,14 @@ export type DifficultyLevel = "easy" | "medium" | "hard";
 
 export type AnswerAssessment = "correct" | "partial" | "incorrect";
 
+export type CodeLanguage =
+  | "typescript"
+  | "javascript"
+  | "python"
+  | "java"
+  | "sql"
+  | "go";
+
 export type ReadinessLevel = "Pass" | "Borderline" | "Fail";
 
 export type CriteriaKey =
@@ -39,6 +47,8 @@ export interface InterviewConfig {
   mode: InterviewMode;
   role: InterviewRole;
   level: InterviewLevel;
+  jobDescription?: string;
+  cvSummary?: string;
 }
 
 export interface ChatMessage {
@@ -46,6 +56,8 @@ export interface ChatMessage {
   sender: "leader" | "candidate";
   round: InterviewRound;
   content: string;
+  codeSnippet?: string | null;
+  codeLanguage?: CodeLanguage | null;
   /** Gợi ý cho câu hỏi của Tech Leader (chỉ dùng ở chế độ Luyện tập) */
   hint?: string | null;
   /** Mức độ chính xác của câu trả lời trước đó (chỉ hiển thị ở chế độ Luyện tập) */
