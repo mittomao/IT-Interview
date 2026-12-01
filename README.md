@@ -64,5 +64,24 @@ postgresql://<USER>:<PASSWORD>@<HOST>:<PORT>/<DATABASE_NAME>?schema=public
 | `npm run build` | Biên dịch và kiểm tra build production |
 | `npm run start` | Khởi chạy bản build production |
 | `npm run lint` | Kiểm tra lỗi cú pháp và quy tắc ESLint |
+| `npm test` | Chạy unit test (`node --test`) |
 | `npx prisma generate` | Sinh lại Prisma Client sau khi sửa `prisma/schema.prisma` |
-| `npx prisma migrate dev` | Tạo và áp dụng migration vào PostgreSQL |
+| `npx prisma migrate dev` | Tạo và áp dụng migration vào PostgreSQL (môi trường dev) |
+| `npx prisma migrate deploy` | Áp dụng migration lên PostgreSQL (môi trường production) |
+
+---
+
+## Triển khai Production (Vercel + Supabase)
+
+1. **Đẩy mã nguồn lên GitHub** (đảm bảo `.env.local` không nằm trong repo).
+2. **Tạo dự án trên Vercel** và import repository từ GitHub.
+3. **Cấu hình Environment Variables trên Vercel:**
+   - `DATABASE_URL`: Chuỗi kết nối **Session Pooler** (hoặc Transaction Pooler kèm `?pgbouncer=true&connection_limit=1`) từ Supabase.
+   - `ALLOW_DEFAULT_GEMINI_KEY`: Đặt `"false"` nếu muốn bắt buộc người dùng tự nhập Gemini API Key cá nhân (BYOK), hoặc `"true"` nếu cho dùng key mặc định.
+   - `GEMINI_API_KEY`: Chỉ cần điền khi `ALLOW_DEFAULT_GEMINI_KEY="true"`.
+4. **Áp dụng migration lên Database Production (chạy từ local nếu cần):**
+   ```bash
+   npx prisma migrate deploy
+   ```
+5. **Deploy & Kiểm tra:**
+   - Sau khi Vercel build xong (tự chạy `prisma generate` qua `postinstall` và `next build`), mở `https://<domain>/api/health` để xác nhận `{"status":"ok","database":"connected"}`.

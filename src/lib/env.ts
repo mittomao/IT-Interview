@@ -1,11 +1,13 @@
 import { z } from "zod";
 
 // Schema kiểm tra các biến môi trường bắt buộc ở phía server
+const databaseUrlSchema = z
+  .string()
+  .trim()
+  .min(1, "Thiếu biến môi trường DATABASE_URL (chuỗi kết nối PostgreSQL).");
+
 const envSchema = z.object({
-  DATABASE_URL: z
-    .string()
-    .trim()
-    .min(1, "Thiếu biến môi trường DATABASE_URL (chuỗi kết nối PostgreSQL)."),
+  DATABASE_URL: databaseUrlSchema,
   GEMINI_API_KEY: z
     .string()
     .trim()
@@ -13,6 +15,20 @@ const envSchema = z.object({
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
+
+/**
+ * Đọc và validate riêng DATABASE_URL bằng Zod.
+ * Tách riêng để DB vẫn hoạt động khi deploy chế độ chỉ dùng BYOK (không đặt GEMINI_API_KEY ở server).
+ */
+export function getDatabaseUrl(): string {
+  const parsed = databaseUrlSchema.safeParse(process.env.DATABASE_URL);
+  if (!parsed.success) {
+    throw new Error(
+      `Cấu hình biến môi trường chưa hợp lệ:\n- DATABASE_URL: ${parsed.error.issues[0]?.message ?? "Không hợp lệ."}`
+    );
+  }
+  return parsed.data;
+}
 
 /**
  * Đọc và validate biến môi trường từ process.env bằng Zod.

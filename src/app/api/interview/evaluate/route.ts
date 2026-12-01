@@ -14,6 +14,8 @@ import { attachGuestCookie, getOrCreateGuestUser } from "@/lib/db/session";
 import { saveEvaluationResult } from "@/lib/db/interview";
 import { checkRateLimit } from "@/lib/rate-limit";
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const rateLimitResponse = checkRateLimit(request, {

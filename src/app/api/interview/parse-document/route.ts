@@ -6,6 +6,8 @@ import { checkRateLimit } from "@/lib/rate-limit";
 const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024;
 const MAX_TEXT_LENGTH = 8000;
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const rateLimitResponse = checkRateLimit(request, {
