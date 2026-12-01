@@ -86,6 +86,22 @@ test("chatRequestSchema & evaluatorAiOutputSchema từ chối dữ liệu không
   });
   assert.equal(emptyChat.success, false);
 
+  const emptyStrengthsEval = evaluatorAiOutputSchema.safeParse({
+    summary: "Ứng viên chưa trả lời được câu hỏi nào.",
+    criteriaScores: {
+      technical: { score: 0, comment: "Chưa thể hiện kiến thức." },
+      problemSolving: { score: 0, comment: "Chưa có dữ liệu." },
+      practicalExperience: { score: 0, comment: "Chưa chia sẻ dự án." },
+      communication: { score: 20, comment: "Trả lời quá ngắn." },
+      attitude: { score: 40, comment: "Cần cố gắng hợp tác hơn." },
+    },
+    strengths: [],
+    weaknesses: ["Chưa chuẩn bị kiến thức và giới thiệu bản thân"],
+    recommendations: ["Ôn lại kiến thức nền và chuẩn bị phần giới thiệu"],
+    questionResults: [],
+  });
+  assert.equal(emptyStrengthsEval.success, true);
+
   const invalidEval = evaluatorAiOutputSchema.safeParse({
     summary: "OK",
     criteriaScores: {

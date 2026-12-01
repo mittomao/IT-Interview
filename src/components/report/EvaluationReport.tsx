@@ -1,28 +1,36 @@
 "use client";
 
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  Lightbulb,
+  Printer,
+  RotateCcw,
+} from "lucide-react";
 import type {
   EvaluationReport,
   InterviewConfig,
   ReadinessLevel,
 } from "@/types/interview";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
 const READINESS_STYLES: Record<
   ReadinessLevel,
-  { badge: string; title: string }
+  { variant: "success" | "warning" | "danger"; title: string }
 > = {
   Pass: {
-    badge:
-      "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
+    variant: "success",
     title: "Sẵn sàng phỏng vấn (Pass)",
   },
   Borderline: {
-    badge:
-      "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300",
+    variant: "warning",
     title: "Cần củng cố thêm (Borderline)",
   },
   Fail: {
-    badge:
-      "border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300",
+    variant: "danger",
     title: "Chưa sẵn sàng (Fail)",
   },
 };
@@ -98,9 +106,9 @@ export function EvaluationReportView({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="animate-fade-in-up mx-auto flex w-full max-w-4xl flex-col gap-6">
       {/* Tổng quan điểm số & mức sẵn sàng */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900 sm:p-8">
+      <Card className="p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -112,17 +120,15 @@ export function EvaluationReportView({
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="text-right">
+            <div className="text-right font-mono">
               <div className="text-3xl font-bold text-zinc-900 dark:text-zinc-50">
                 {report.totalScore}
                 <span className="text-base font-normal text-zinc-500">/100</span>
               </div>
             </div>
-            <span
-              className={`rounded-full border px-3.5 py-1 text-sm font-semibold ${readinessStyle.badge}`}
-            >
+            <Badge variant={readinessStyle.variant} className="px-3.5 py-1 text-sm">
               {report.readiness}
-            </span>
+            </Badge>
           </div>
         </div>
 
@@ -131,25 +137,29 @@ export function EvaluationReportView({
         </p>
 
         <div className="mt-5 flex flex-wrap gap-2 print:hidden">
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={handleDownloadMarkdown}
-            className="inline-flex h-9 items-center justify-center rounded-lg border border-zinc-300 bg-white px-3.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
-            Tải báo cáo (.md)
-          </button>
-          <button
+            <Download className="h-3.5 w-3.5" />
+            <span>Tải báo cáo (.md)</span>
+          </Button>
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => window.print()}
-            className="inline-flex h-9 items-center justify-center rounded-lg border border-zinc-300 bg-white px-3.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
-            In / Lưu PDF
-          </button>
+            <Printer className="h-3.5 w-3.5" />
+            <span>In / Lưu PDF</span>
+          </Button>
         </div>
-      </section>
+      </Card>
 
       {/* Bảng 5 tiêu chí */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+      <Card className="p-6">
         <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
           Điểm chi tiết theo 5 tiêu chí
         </h2>
@@ -166,13 +176,13 @@ export function EvaluationReportView({
                     (Trọng số {item.weight}%)
                   </span>
                 </span>
-                <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                <span className="font-mono text-sm font-bold text-zinc-900 dark:text-zinc-100">
                   {item.score}/100
                 </span>
               </div>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
                 <div
-                  className="h-full rounded-full bg-zinc-900 dark:bg-zinc-100"
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 transition-all duration-500 dark:from-indigo-400 dark:to-violet-400"
                   style={{ width: `${Math.min(100, Math.max(0, item.score))}%` }}
                 />
               </div>
@@ -182,47 +192,56 @@ export function EvaluationReportView({
             </div>
           ))}
         </div>
-      </section>
+      </Card>
 
       {/* Điểm mạnh, Điểm yếu, Khuyến nghị */}
       <div className="grid gap-4 md:grid-cols-3">
-        <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-          <h3 className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
-            Điểm mạnh
+        <Card className="p-5">
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+            <CheckCircle2 className="h-4 w-4" />
+            <span>Điểm mạnh</span>
           </h3>
-          <ul className="mt-3 list-disc space-y-2 pl-4 text-xs leading-5 text-zinc-700 dark:text-zinc-300">
-            {report.strengths.map((item, idx) => (
-              <li key={idx}>{item}</li>
-            ))}
-          </ul>
-        </section>
+          {report.strengths.length > 0 ? (
+            <ul className="mt-3 list-disc space-y-2 pl-4 text-xs leading-5 text-zinc-700 dark:text-zinc-300">
+              {report.strengths.map((item, idx) => (
+                <li key={idx}>{item}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+              Chưa ghi nhận điểm mạnh nổi bật trong buổi phỏng vấn này.
+            </p>
+          )}
+        </Card>
 
-        <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-          <h3 className="text-sm font-semibold text-amber-700 dark:text-amber-400">
-            Điểm cần cải thiện
+        <Card className="p-5">
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-400">
+            <AlertTriangle className="h-4 w-4" />
+            <span>Điểm cần cải thiện</span>
           </h3>
           <ul className="mt-3 list-disc space-y-2 pl-4 text-xs leading-5 text-zinc-700 dark:text-zinc-300">
             {report.weaknesses.map((item, idx) => (
               <li key={idx}>{item}</li>
             ))}
           </ul>
-        </section>
+        </Card>
 
-        <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-          <h3 className="text-sm font-semibold text-sky-700 dark:text-sky-400">
-            Gợi ý ôn tập
+        <Card className="p-5">
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-sky-700 dark:text-sky-400">
+            <Lightbulb className="h-4 w-4" />
+            <span>Gợi ý ôn tập</span>
           </h3>
           <ul className="mt-3 list-disc space-y-2 pl-4 text-xs leading-5 text-zinc-700 dark:text-zinc-300">
             {report.recommendations.map((item, idx) => (
               <li key={idx}>{item}</li>
             ))}
           </ul>
-        </section>
+        </Card>
       </div>
 
       {/* Ôn tập từng câu hỏi */}
       {report.questionResults.length > 0 && (
-        <section className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+        <Card className="p-6">
           <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
             Ôn tập chi tiết từng câu hỏi
           </h2>
@@ -236,9 +255,7 @@ export function EvaluationReportView({
                   <span className="text-xs font-semibold uppercase text-zinc-500 dark:text-zinc-400">
                     Vòng {q.round}
                   </span>
-                  <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
-                    {q.score}/100
-                  </span>
+                  <Badge className="font-mono">{q.score}/100</Badge>
                 </div>
                 <p className="mt-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                   {q.questionSummary}
@@ -257,17 +274,14 @@ export function EvaluationReportView({
               </div>
             ))}
           </div>
-        </section>
+        </Card>
       )}
 
       <div className="flex justify-center print:hidden">
-        <button
-          type="button"
-          onClick={onRestart}
-          className="inline-flex h-11 items-center justify-center rounded-lg bg-zinc-900 px-6 text-sm font-medium text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
-          Luyện lại buổi mới
-        </button>
+        <Button type="button" size="lg" onClick={onRestart}>
+          <RotateCcw className="h-4 w-4" />
+          <span>Luyện lại buổi mới</span>
+        </Button>
       </div>
     </div>
   );

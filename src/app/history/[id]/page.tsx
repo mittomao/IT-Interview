@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { ArrowLeft, Bot, RefreshCw, User as UserIcon } from "lucide-react";
 import type {
   CriterionEvaluation,
   EvaluationReport,
@@ -15,6 +16,9 @@ import type {
   ReadinessLevel,
 } from "@/types/interview";
 import { EvaluationReportView } from "@/components/report/EvaluationReport";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface StoredMessage {
   id: string;
@@ -53,6 +57,18 @@ interface StoredInterviewDetail {
     weaknesses: string[];
     recommendations: string[];
   } | null;
+}
+
+function ReviewLoadingSkeleton() {
+  return (
+    <main className="flex flex-1 flex-col bg-zinc-50 px-4 py-8 dark:bg-zinc-950 sm:px-6">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+        <Skeleton className="h-8 w-44" />
+        <Skeleton className="h-44 w-full rounded-2xl" />
+        <Skeleton className="h-72 w-full rounded-2xl" />
+      </div>
+    </main>
+  );
 }
 
 function InterviewReviewContent() {
@@ -102,11 +118,7 @@ function InterviewReviewContent() {
   }, [params.id]);
 
   if (isLoading) {
-    return (
-      <main className="flex flex-1 items-center justify-center bg-zinc-50 px-6 py-16 text-sm text-zinc-500 dark:bg-zinc-950">
-        Đang tải nội dung ôn tập...
-      </main>
-    );
+    return <ReviewLoadingSkeleton />;
   }
 
   if (errorMessage || !detail) {
@@ -117,7 +129,7 @@ function InterviewReviewContent() {
         </p>
         <Link
           href="/history"
-          className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium dark:border-zinc-700"
+          className="rounded-xl border border-zinc-300 px-4 py-2 text-sm font-medium dark:border-zinc-700"
         >
           Quay lại lịch sử
         </Link>
@@ -155,20 +167,22 @@ function InterviewReviewContent() {
 
   return (
     <main className="flex flex-1 flex-col bg-zinc-50 px-4 py-8 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50 sm:px-6">
-      <div className="mx-auto mb-6 flex w-full max-w-4xl flex-wrap items-center justify-between gap-3">
+      <div className="mx-auto mb-6 flex w-full max-w-4xl flex-wrap items-center justify-between gap-3 print:hidden">
         <Link
           href="/history"
-          className="text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
         >
-          ← Quay lại Lịch sử
+          <ArrowLeft className="h-4 w-4" />
+          <span>Quay lại Lịch sử</span>
         </Link>
-        <button
+        <Button
           type="button"
+          size="sm"
           onClick={() => router.push(`/interview?retryFrom=${detail.id}`)}
-          className="inline-flex h-9 items-center justify-center rounded-lg bg-zinc-900 px-4 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
         >
-          Luyện lại cải thiện điểm yếu
-        </button>
+          <RefreshCw className="h-3.5 w-3.5" />
+          <span>Luyện lại cải thiện điểm yếu</span>
+        </Button>
       </div>
 
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
@@ -181,7 +195,7 @@ function InterviewReviewContent() {
         )}
 
         {/* Toàn bộ transcript hội thoại */}
-        <section className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+        <Card className="p-6">
           <h2 className="text-lg font-semibold">
             Transcript chi tiết buổi phỏng vấn
           </h2>
@@ -193,8 +207,18 @@ function InterviewReviewContent() {
                   key={msg.id}
                   className={`flex flex-col ${isLeader ? "items-start" : "items-end"}`}
                 >
-                  <span className="mb-1 text-xs font-medium text-zinc-500">
-                    {isLeader ? `Tech Leader · Vòng ${msg.round}` : "Bạn"}
+                  <span className="mb-1 flex items-center gap-1.5 text-xs font-medium text-zinc-500">
+                    {isLeader ? (
+                      <>
+                        <Bot className="h-3.5 w-3.5" />
+                        <span>Tech Leader · Vòng {msg.round}</span>
+                      </>
+                    ) : (
+                      <>
+                        <UserIcon className="h-3.5 w-3.5" />
+                        <span>Bạn</span>
+                      </>
+                    )}
                   </span>
                   <div
                     className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 ${
@@ -214,7 +238,7 @@ function InterviewReviewContent() {
               );
             })}
           </div>
-        </section>
+        </Card>
       </div>
     </main>
   );
@@ -222,13 +246,7 @@ function InterviewReviewContent() {
 
 export default function InterviewReviewPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="flex flex-1 items-center justify-center bg-zinc-50 px-6 py-16 text-sm text-zinc-500 dark:bg-zinc-950">
-          Đang tải nội dung ôn tập...
-        </main>
-      }
-    >
+    <Suspense fallback={<ReviewLoadingSkeleton />}>
       <InterviewReviewContent />
     </Suspense>
   );

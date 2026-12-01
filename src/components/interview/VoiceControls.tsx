@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-
-const subscribeNoop = () => () => {};
+import { Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -45,6 +44,8 @@ interface VoiceControlsProps {
   disabled?: boolean;
   onTranscript: (text: string) => void;
 }
+
+const subscribeNoop = () => () => {};
 
 export function VoiceControls({
   latestLeaderMessage,
@@ -147,13 +148,18 @@ export function VoiceControls({
           type="button"
           disabled={disabled}
           onClick={toggleListening}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
             isListening
-              ? "border-red-400 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300"
+              ? "animate-pulse border-red-400 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300"
               : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
           }`}
         >
-          <span>{isListening ? "● Đang nghe..." : "🎤 Nói trả lời"}</span>
+          {isListening ? (
+            <MicOff className="h-3.5 w-3.5" />
+          ) : (
+            <Mic className="h-3.5 w-3.5" />
+          )}
+          <span>{isListening ? "Đang nghe..." : "Nói trả lời"}</span>
         </button>
       )}
 
@@ -167,7 +173,12 @@ export function VoiceControls({
               : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
           }`}
         >
-          <span>{autoSpeak ? "🔊 Đang bật đọc câu hỏi" : "🔇 Đọc câu hỏi"}</span>
+          {autoSpeak ? (
+            <Volume2 className="h-3.5 w-3.5" />
+          ) : (
+            <VolumeX className="h-3.5 w-3.5" />
+          )}
+          <span>{autoSpeak ? "Đang bật đọc câu hỏi" : "Đọc câu hỏi"}</span>
         </button>
       )}
     </div>

@@ -88,6 +88,7 @@ QUY TẮC ĐÁNH GIÁ & ĐIỀU PHỐI:
   * "incorrect" -> difficultyAction: "decrease", hạ độ khó hoặc chia nhỏ vấn đề về kiến thức nền.
   * Mở đầu buổi hoặc giữ nhịp -> difficultyAction: "maintain".
 - Khi hoàn thành xong Vòng 5 (ứng viên đã trả lời xong câu hỏi cuối cùng của Vòng 5), đặt "isCompleted": true và viết lời chào kết thúc buổi phỏng vấn chuyên nghiệp (không đặt thêm câu hỏi mới).
+- Tuyệt đối KHÔNG đặt "isCompleted": true ở Vòng 1, 2, 3 hoặc 4 — kể cả khi ứng viên trả lời "không biết" hoặc sai; hãy nhận xét thẳng thắn rồi chuyển sang câu hỏi nền tảng hơn hoặc sang vòng tiếp theo để ứng viên tiếp tục luyện tập.
 
 QUY TẮC THEO CHẾ ĐỘ:
 ${

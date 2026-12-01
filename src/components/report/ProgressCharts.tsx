@@ -58,9 +58,9 @@ export function ProgressCharts({
                 type="monotone"
                 dataKey="score"
                 name="Điểm tổng"
-                stroke="#18181b"
+                stroke="#4f46e5"
                 strokeWidth={2.5}
-                dot={{ r: 4 }}
+                dot={{ r: 4, fill: "#4f46e5" }}
               />
             </LineChart>
           </ResponsiveContainer>
@@ -86,7 +86,7 @@ export function ProgressCharts({
               <Bar
                 dataKey="averageScore"
                 name="Điểm TB"
-                fill="#27272a"
+                fill="#6366f1"
                 radius={[6, 6, 0, 0]}
               />
             </BarChart>

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import type {
@@ -22,7 +21,7 @@ import {
   type CandidateAnswerPayload,
 } from "@/components/interview/ChatRoom";
 import { EvaluationReportView } from "@/components/report/EvaluationReport";
-import { ApiKeyModal } from "@/components/interview/ApiKeyModal";
+import { Navbar } from "@/components/ui/Navbar";
 import { buildAiHeaders, getStoredGeminiKey } from "@/lib/client/api-key";
 
 type PageStep = "setup" | "interview" | "report";
@@ -384,26 +383,17 @@ function InterviewContent() {
   }
 
   return (
-    <main className="flex flex-1 flex-col bg-zinc-50 px-4 py-8 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50 sm:px-6">
-      <div className="mx-auto mb-6 flex w-full max-w-4xl flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/"
-          className="text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-        >
-          ← Trang chủ
-        </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <ApiKeyModal onKeyStateChange={handleKeyStateChange} />
-          <Link
-            href="/history"
-            className="text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-          >
-            Lịch sử & Tiến bộ
-          </Link>
-        </div>
-      </div>
+    <div className="flex min-h-full flex-col bg-zinc-50 dark:bg-zinc-950">
+      <Navbar onKeyStateChange={handleKeyStateChange} />
 
-      {step === "setup" && (
+      <main
+        className={`flex flex-1 flex-col text-zinc-900 dark:text-zinc-50 ${
+          step === "interview"
+            ? "h-[calc(100dvh-3.5rem)] overflow-hidden px-2 py-2 sm:px-4 sm:py-4"
+            : "px-4 py-8 sm:px-6"
+        }`}
+      >
+        {step === "setup" && (
         <div className="flex flex-col gap-4">
           {!aiKeyState.defaultKeyEnabled && !aiKeyState.hasUserKey && (
             <div className="mx-auto w-full max-w-2xl rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
@@ -469,7 +459,8 @@ function InterviewContent() {
           onRestart={handleRestart}
         />
       )}
-    </main>
+      </main>
+    </div>
   );
 }
 

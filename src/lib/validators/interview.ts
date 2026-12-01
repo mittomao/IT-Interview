@@ -125,9 +125,9 @@ export const evaluatorAiOutputSchema = z.object({
       comment: z.string().trim().min(1),
     }),
   }),
-  strengths: z.array(z.string().trim().min(1)).min(1),
-  weaknesses: z.array(z.string().trim().min(1)).min(1),
-  recommendations: z.array(z.string().trim().min(1)).min(1),
+  strengths: z.array(z.string().trim().min(1)),
+  weaknesses: z.array(z.string().trim().min(1)),
+  recommendations: z.array(z.string().trim().min(1)),
   questionResults: z.array(
     z.object({
       round: interviewRoundSchema,
