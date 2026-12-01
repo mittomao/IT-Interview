@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Navbar } from "@/components/ui/Navbar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 
 interface HistoryReportSummary {
   totalScore: number;
@@ -60,6 +61,7 @@ export default function HistoryPage() {
   const [recoverStatus, setRecoverStatus] = useState<string | null>(null);
   const [isRecovering, setIsRecovering] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const { showToast } = useToast();
 
   async function fetchInterviews() {
     const res = await fetch("/api/interviews");
@@ -113,10 +115,10 @@ export default function HistoryPage() {
     try {
       await navigator.clipboard.writeText(recoveryCode);
       setCopiedCode(true);
-      setRecoverStatus("Đã sao chép mã khôi phục phiên.");
+      showToast("Đã sao chép mã khôi phục phiên.", "success");
       window.setTimeout(() => setCopiedCode(false), 2000);
     } catch {
-      setRecoverStatus("Không thể tự sao chép, vui lòng copy thủ công.");
+      showToast("Không thể tự sao chép, vui lòng copy thủ công.", "error");
     }
   }
 
@@ -145,7 +147,8 @@ export default function HistoryPage() {
       setInterviews(items);
       setRecoveryCode(data.recoveryCode ?? trimmed);
       setRecoverInput("");
-      setRecoverStatus("Đã khôi phục lịch sử phỏng vấn thành công.");
+      setRecoverStatus(null);
+      showToast("Đã khôi phục lịch sử phỏng vấn thành công.", "success");
     } catch (err) {
       setRecoverStatus(
         err instanceof Error ? err.message : "Lỗi khi khôi phục phiên."

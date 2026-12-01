@@ -16,6 +16,7 @@ import type {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useToast } from "@/components/ui/toast";
 
 const READINESS_STYLES: Record<
   ReadinessLevel,
@@ -91,6 +92,7 @@ export function EvaluationReportView({
   onRestart,
 }: EvaluationReportProps) {
   const readinessStyle = READINESS_STYLES[report.readiness];
+  const { showToast } = useToast();
 
   function handleDownloadMarkdown() {
     const md = buildMarkdownReport(config, report);
@@ -103,6 +105,7 @@ export function EvaluationReportView({
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+    showToast("Đã tải xuống báo cáo Markdown.", "success");
   }
 
   return (

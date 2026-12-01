@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { Maximize2, Minimize2 } from "lucide-react";
 import CodeMirror from "@uiw/react-codemirror";
 import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
@@ -54,6 +56,8 @@ export function CodeEditorPanel({
   onChangeLanguage,
   onClear,
 }: CodeEditorPanelProps) {
+  const [expanded, setExpanded] = useState(false);
+
   return (
     <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-950 dark:border-zinc-800">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-300">
@@ -73,21 +77,38 @@ export function CodeEditorPanel({
           </select>
         </div>
 
-        {code.trim().length > 0 && (
+        <div className="flex items-center gap-3">
+          {code.trim().length > 0 && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={onClear}
+              className="text-xs text-zinc-400 hover:text-zinc-200 disabled:opacity-50"
+            >
+              Xóa code
+            </button>
+          )}
           <button
             type="button"
-            disabled={disabled}
-            onClick={onClear}
-            className="text-xs text-zinc-400 hover:text-zinc-200 disabled:opacity-50"
+            onClick={() => setExpanded((prev) => !prev)}
+            title={expanded ? "Thu gọn" : "Mở rộng"}
+            className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-200"
           >
-            Xóa code
+            {expanded ? (
+              <Minimize2 className="h-3.5 w-3.5" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden sm:inline">
+              {expanded ? "Thu gọn" : "Mở rộng"}
+            </span>
           </button>
-        )}
+        </div>
       </div>
 
       <CodeMirror
         value={code}
-        height="210px"
+        height={expanded ? "380px" : "210px"}
         theme="dark"
         editable={!disabled}
         extensions={[getLanguageExtension(language)]}

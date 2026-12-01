@@ -24,6 +24,11 @@ import {
 } from "@/types/interview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { RoundStepper } from "./RoundStepper";
 import { CodeEditorPanel } from "./CodeEditorPanel";
 import { VoiceControls } from "./VoiceControls";
@@ -150,6 +155,7 @@ export function ChatRoom({
   );
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [confirmFinishOpen, setConfirmFinishOpen] = useState(false);
 
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -288,7 +294,13 @@ export function ChatRoom({
           variant="outline"
           size="sm"
           isLoading={isEvaluating}
-          onClick={onFinishInterview}
+          onClick={() => {
+            if (isCompleted) {
+              onFinishInterview();
+            } else {
+              setConfirmFinishOpen(true);
+            }
+          }}
           disabled={isMissingApiKey || candidateAnswerCount === 0 || isBusy}
           className="h-8"
         >
@@ -601,6 +613,37 @@ export function ChatRoom({
           </form>
         </div>
       )}
+
+      <Dialog open={confirmFinishOpen} onOpenChange={setConfirmFinishOpen}>
+        <DialogContent>
+          <DialogTitle>Kết thúc buổi phỏng vấn sớm?</DialogTitle>
+          <p className="mt-2 text-xs leading-5 text-zinc-600 dark:text-zinc-400">
+            Bạn hiện đang ở <strong>Vòng {currentRound}/5</strong>. Nếu kết thúc
+            ngay bây giờ, AI Người chấm sẽ đánh giá dựa trên các câu bạn đã trả
+            lời và ghi chú các vòng chưa hoàn thành.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmFinishOpen(false)}
+            >
+              Tiếp tục phỏng vấn
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setConfirmFinishOpen(false);
+                onFinishInterview();
+              }}
+            >
+              Chấm điểm ngay
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

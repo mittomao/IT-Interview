@@ -21,6 +21,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useToast } from "@/components/ui/toast";
 
 const subscribeNoop = () => () => {};
 
@@ -46,6 +47,7 @@ export function ApiKeyModal({ onKeyStateChange }: ApiKeyModalProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [defaultKeyEnabled, setDefaultKeyEnabled] = useState(true);
   const [inputValue, setInputValue] = useState("");
+  const { showToast } = useToast();
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +113,7 @@ export function ApiKeyModal({ onKeyStateChange }: ApiKeyModalProps) {
       setStoredGeminiKey(trimmed);
       setOverrideKey(trimmed);
       onKeyStateChange?.({ defaultKeyEnabled, hasUserKey: true });
+      showToast("Đã xác minh và lưu Gemini API Key cá nhân.", "success");
       setStatusMessage({
         type: "success",
         text: "API Key hợp lệ! Đã lưu vào trình duyệt của bạn.",
@@ -133,6 +136,7 @@ export function ApiKeyModal({ onKeyStateChange }: ApiKeyModalProps) {
     setOverrideKey(null);
     onKeyStateChange?.({ defaultKeyEnabled, hasUserKey: false });
     setInputValue("");
+    showToast("Đã xóa API Key cá nhân.", "info");
     setStatusMessage({
       type: "success",
       text: "Đã xóa key cá nhân. Hệ thống sẽ dùng key mặc định (nếu có).",
