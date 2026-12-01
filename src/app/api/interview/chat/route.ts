@@ -9,8 +9,16 @@ import {
   buildLeaderSystemPrompt,
   buildLeaderUserPrompt,
 } from "@/lib/ai/prompts";
-import { attachGuestCookie, getOrCreateGuestUser } from "@/lib/db/session";
-import { appendTurnMessages } from "@/lib/db/interview";
+import { pickRandomTopics } from "@/lib/ai/topics";
+import {
+  attachGuestCookie,
+  getExistingGuestUser,
+  getOrCreateGuestUser,
+} from "@/lib/db/session";
+import {
+  appendTurnMessages,
+  getRecentLeaderQuestions,
+} from "@/lib/db/interview";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
@@ -43,21 +51,47 @@ export async function POST(request: Request) {
       messages,
     } = parsed.data;
 
+    const sessionUser = interviewId
+      ? await getOrCreateGuestUser()
+      : { user: await getExistingGuestUser(), guestTokenToSet: null };
+
+    const recentQuestions = sessionUser.user
+      ? await getRecentLeaderQuestions({
+          userId: sessionUser.user.id,
+          role: config.role,
+          excludeInterviewId: interviewId,
+          limit: 10,
+        })
+      : [];
+
+    const suggestedTopics = pickRandomTopics({
+      role: config.role,
+      round: currentRound,
+      excludeTexts: [
+        ...recentQuestions,
+        ...messages.filter((m) => m.sender === "leader").map((m) => m.content),
+      ],
+      count: currentRound === 1 ? 1 : 2,
+    });
+
     const systemInstruction = buildLeaderSystemPrompt(
       config,
       currentRound,
       currentDifficulty,
-      focusWeaknesses
+      focusWeaknesses,
+      { suggestedTopics, recentQuestions }
     );
-    const userPrompt = buildLeaderUserPrompt(messages);
-
+    const userPrompt = buildLeaderUserPrompt(
+      messages,
+      currentRound === 1 ? suggestedTopics[0] : undefined
+    );
     const userApiKey = extractUserGeminiKey(request);
 
     const aiResult = await generateStructuredJson({
       systemInstruction,
       userPrompt,
       schema: leaderTurnResponseSchema,
-      temperature: 0.5,
+      temperature: 0.75,
       apiKey: userApiKey,
     });
 
@@ -73,11 +107,7 @@ export async function POST(request: Request) {
           }
         : aiResult;
 
-    let guestTokenToSet: string | null = null;
-    if (interviewId) {
-      const session = await getOrCreateGuestUser();
-      guestTokenToSet = session.guestTokenToSet;
-
+    if (interviewId && sessionUser.user) {
       const lastMessage = messages[messages.length - 1];
       const candidateMessage =
         lastMessage && lastMessage.sender === "candidate"
@@ -91,14 +121,14 @@ export async function POST(request: Request) {
 
       await appendTurnMessages({
         interviewId,
-        userId: session.user.id,
+        userId: sessionUser.user.id,
         candidateMessage,
         leaderTurn: sanitizedResult,
       });
     }
 
     const response = NextResponse.json(sanitizedResult);
-    return attachGuestCookie(response, guestTokenToSet);
+    return attachGuestCookie(response, sessionUser.guestTokenToSet);
   } catch (error) {
     console.error("[POST /api/interview/chat] Lỗi xử lý lượt phỏng vấn:", error);
     const message =

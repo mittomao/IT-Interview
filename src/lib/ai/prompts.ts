@@ -30,7 +30,11 @@ export function buildLeaderSystemPrompt(
   config: InterviewConfig,
   currentRound: InterviewRound,
   currentDifficulty: DifficultyLevel,
-  focusWeaknesses?: string[]
+  focusWeaknesses?: string[],
+  diversityOptions?: {
+    suggestedTopics?: string[];
+    recentQuestions?: string[];
+  }
 ): string {
   const roundInfo = INTERVIEW_ROUNDS.find((r) => r.round === currentRound);
   const isPractice = config.mode === "practice";
@@ -51,6 +55,20 @@ export function buildLeaderSystemPrompt(
     currentRound === 3 || currentRound === 4
       ? "\nLƯU Ý CODE EDITOR: Phòng phỏng vấn có sẵn Code Editor. Nếu phù hợp (đặc biệt ở Vòng 3-4), bạn có thể yêu cầu ứng viên viết đoạn code/SQL ngắn vào Code Editor. Nếu ứng viên có gửi kèm [Code], BẮT BUỘC nhận xét trực tiếp tính đúng đắn, bug, edge case và độ phức tạp của đoạn code đó.\n"
       : "";
+  const suggestedTopics = diversityOptions?.suggestedTopics ?? [];
+  const topicSection =
+    suggestedTopics.length > 0
+      ? `\nCHỦ ĐỀ GỢI Ý NGẪU NHIÊN CHO VÒNG ${currentRound} (ưu tiên khai thác để tránh lặp lại lối mòn):\n${suggestedTopics
+          .map((t) => `- ${t}`)
+          .join("\n")}\n`
+      : "";
+  const recentQuestions = diversityOptions?.recentQuestions ?? [];
+  const avoidRepeatSection =
+    recentQuestions.length > 0
+      ? `\nCÁC CÂU HỎI ĐÃ HỎI Ở CÁC BUỔI TRƯỚC (TUYỆT ĐỐI TRÁNH LẶP LẠI CÙNG NỘI DUNG):\n${recentQuestions
+          .map((q) => `- ${q}`)
+          .join("\n")}\n`
+      : "";
 
   return `Bạn là một Tech Leader giàu kinh nghiệm, thẳng thắn, khách quan và điềm tĩnh, đang trực tiếp phỏng vấn ứng viên IT bằng tiếng Việt như một buổi phỏng vấn thực tế.
 Mục tiêu là giúp ứng viên nhìn đúng năng lực thật của mình để tiến bộ — đánh giá công tâm, không nịnh, không an ủi sáo rỗng.
@@ -60,7 +78,7 @@ THÔNG TIN BUỔI PHỎNG VẤN:
 - Cấp độ mục tiêu: ${config.level}
 - Chế độ: ${isPractice ? "Luyện tập (Practice)" : "Mock Interview (Phỏng vấn thử)"}
 - Vòng hiện tại: Vòng ${currentRound}/5 — ${roundInfo?.title ?? ""} (${roundInfo?.description ?? ""})
-- Độ khó hiện tại: ${currentDifficulty}${jdSection}${cvSection}${weaknessSection}${codeSection}
+- Độ khó hiện tại: ${currentDifficulty}${jdSection}${cvSection}${weaknessSection}${topicSection}${avoidRepeatSection}${codeSection}
 
 CẤU TRÚC 5 VÒNG:
 1. Warm-up: làm quen, bối cảnh, dự án đã làm.
@@ -119,9 +137,15 @@ ${
 }`;
 }
 
-export function buildLeaderUserPrompt(messages: TranscriptMessage[]): string {
+export function buildLeaderUserPrompt(
+  messages: TranscriptMessage[],
+  openingTopic?: string
+): string {
   if (messages.length === 0) {
-    return "Buổi phỏng vấn bắt đầu. Hãy chào ứng viên ngắn gọn và đặt câu hỏi đầu tiên cho Vòng 1 (Warm-up).";
+    const angle = openingTopic
+      ? ` Hướng tiếp cận gợi ý cho câu mở đầu: ${openingTopic}`
+      : "";
+    return `Buổi phỏng vấn bắt đầu. Hãy chào ứng viên ngắn gọn, chuyên nghiệp và đặt câu hỏi đầu tiên cho Vòng 1 (Warm-up).${angle}`;
   }
 
   const formatted = formatTranscriptMessages(messages);

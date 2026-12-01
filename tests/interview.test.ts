@@ -10,6 +10,7 @@ import {
   evaluatorAiOutputSchema,
   leaderTurnResponseSchema,
 } from "../src/lib/validators/interview.ts";
+import { pickRandomTopics } from "../src/lib/ai/topics.ts";
 
 test("getReadinessLevel phân loại đúng ngưỡng Pass / Borderline / Fail", () => {
   assert.equal(getReadinessLevel(70), "Pass");
@@ -109,4 +110,23 @@ test("chatRequestSchema & evaluatorAiOutputSchema từ chối dữ liệu không
     },
   });
   assert.equal(invalidEval.success, false);
+});
+
+test("pickRandomTopics trả về đúng số lượng và né các chủ đề đã hỏi", () => {
+  const topics = pickRandomTopics({
+    role: "Backend",
+    round: 2,
+    excludeTexts: [
+      "Hãy giải thích về RESTful API design, HTTP status codes và Idempotency",
+      "SQL Index (B-Tree, Composite Index) hoạt động ra sao?",
+    ],
+    count: 2,
+  });
+
+  assert.equal(topics.length, 2);
+  assert.notEqual(topics[0], topics[1]);
+  assert.equal(
+    topics.some((t) => t.includes("RESTful API design")),
+    false
+  );
 });

@@ -199,3 +199,36 @@ export async function deleteInterviewForUser(
   });
   return result.count > 0;
 }
+
+/**
+ * Lấy danh sách các câu hỏi Tech Leader gần đây của user ở các buổi trước cùng Role
+ * để tránh lặp lại câu hỏi giữa các phiên luyện tập.
+ */
+export async function getRecentLeaderQuestions(params: {
+  userId: string;
+  role: string;
+  excludeInterviewId?: string;
+  limit?: number;
+}): Promise<string[]> {
+  const prisma = getPrisma();
+  const { userId, role, excludeInterviewId, limit = 10 } = params;
+
+  const messages = await prisma.message.findMany({
+    where: {
+      sender: "leader",
+      interview: {
+        userId,
+        role,
+        ...(excludeInterviewId ? { id: { not: excludeInterviewId } } : {}),
+      },
+    },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: {
+      round: true,
+      content: true,
+    },
+  });
+
+  return messages.map((m) => `[Vòng ${m.round}] ${m.content.slice(0, 140)}`);
+}

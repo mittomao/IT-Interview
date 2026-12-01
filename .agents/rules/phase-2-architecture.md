@@ -21,7 +21,7 @@ AI Tech Leader trả về hành động điều chỉnh sau mỗi lượt đánh
 - **Mock Interview (`mock`):** Không gợi ý (`hint = null`), không đáp án mẫu (`sampleAnswer = null`), không phản hồi từng câu (`turnFeedback = null`, `answerAssessment = null` khi trả về client); phản ứng thực tế bằng cách hỏi xoáy hoặc hạ độ khó, chỉ đánh giá tổng hợp ở cuối buổi.
 - **Luyện tập (`practice`):** Trả về `answerAssessment`, `turnFeedback` (chỉ rõ đúng/sai, lỗi hiểu nhầm và lý do), `sampleAnswer` (đáp án mẫu tham khảo) và `hint` (gợi ý cho câu hỏi mới).
 
-## 4. Nguyên tắc Dual-AI (Server-only)
-- **Lượt 1 (`POST /api/interview/chat`):** Chỉ gọi AI vai **Tech Leader**, trả JSON được validate bằng `leaderTurnResponseSchema` (Zod).
-- **Lượt 2 (`POST /api/interview/evaluate`):** Chỉ gọi AI vai **Người chấm**, đọc toàn bộ transcript và trả JSON được validate bằng `evaluatorAiOutputSchema` (Zod).
+## 4. Nguyên tắc Dual-AI (Server-only) & Đa dạng câu hỏi
+- **Lượt 1 (`POST /api/interview/chat`):** Chỉ gọi AI vai **Tech Leader** (`temperature: 0.75`), kết hợp kho chủ đề hạt giống (`src/lib/ai/topics.ts`) và `getRecentLeaderQuestions` từ PostgreSQL để tránh lặp câu hỏi giữa các phiên; trả JSON được validate bằng `leaderTurnResponseSchema` (Zod).
+- **Lượt 2 (`POST /api/interview/evaluate`):** Chỉ gọi AI vai **Người chấm** (`temperature: 0.2`), đọc toàn bộ transcript và trả JSON được validate bằng `evaluatorAiOutputSchema` (Zod).
 - Điểm tổng (`0 - 100`) và mức sẵn sàng (`Pass >= 70`, `Borderline 55-69`, `Fail < 55`) được **tính lại ở server** bằng `src/lib/scoring/rubric.ts` theo trọng số của `level` để đảm bảo chính xác tuyệt đối.
